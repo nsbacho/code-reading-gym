@@ -1,5 +1,6 @@
 import { Prose } from "./Code";
 import type { Question } from "./content";
+import type { AiReply } from "./feedback";
 import { type Answer, caseIsRight, filledRows, mark, traceRowIsRight, type Verdict } from "./marking";
 import type { Rating } from "./progress";
 
@@ -22,23 +23,45 @@ function Trace({ columns, rows, marks }: { columns: string[]; rows: string[][]; 
 
 const Mine = ({ text }: { text: string }) => text.trim() ? <p className="mine">{text}</p> : <p className="mine none">You left this blank.</p>;
 
-interface Props { question: Question; answer: Answer; rating: Rating | undefined; onRate: (verdict: Verdict) => void }
+export interface AiState { waiting?: boolean; reply?: AiReply; problem?: string; onAsk?: () => void }
 
-export function Feedback({ question, answer, rating, onRate }: Props) {
+function AiFeedback({ waiting, reply, problem, onAsk }: AiState) {
+  if (waiting) return <p className="note" role="status">The AI is reading your answer…</p>;
+  if (reply) {
+    const parts = [["What you got right", reply.right], ["What to fix", reply.fix], ["Try this example", reply.counterexample]] as const;
+    return (
+      <section className="ai">
+        <h3>AI feedback</h3>
+        {parts.map(([title, text]) => text.trim() && <div key={title}><h4>{title}</h4><p><Prose>{text}</Prose></p></div>)}
+      </section>
+    );
+  }
+  if (!onAsk && !problem) return null;
+  return <div className="ai-ask">{problem && <p className="note" role="status">{problem} You can rate it yourself below.</p>}{onAsk && <button type="button" onClick={onAsk}>{problem ? "Try the AI again" : "Ask the AI"}</button>}</div>;
+}
+
+interface Props { question: Question; answer: Answer; rating: Rating | undefined; ai: AiState; onRate: (verdict: Verdict) => void }
+
+export function Feedback({ question, answer, rating, ai, onRate }: Props) {
   const key = question.answer;
   if (key.kind === "explain" && answer.kind === "explain") {
     return (
       <div className="feedback">
         <h4>Your answer</h4>
         <Mine text={answer.text} />
+        <AiFeedback {...ai} />
         <h4>Model answer</h4>
         <p><Prose>{key.model}</Prose></p>
-        <h4>Check your wording</h4>
-        <ul className="look-for">{key.lookFor.map((q, i) => <li key={i}><label><input type="checkbox" /> <span><Prose>{q}</Prose></span></label></li>)}</ul>
-        <h4>Did you read it one of these ways?</h4>
-        <ul className="slips">{key.slips.map((s, i) => <li key={i}><q><Prose>{s.says}</Prose></q> <Prose>{s.why}</Prose></li>)}</ul>
+        {!ai.reply && !ai.waiting && (
+          <>
+            <h4>Check your wording</h4>
+            <ul className="look-for">{key.lookFor.map((q, i) => <li key={i}><label><input type="checkbox" /> <span><Prose>{q}</Prose></span></label></li>)}</ul>
+            <h4>Did you read it one of these ways?</h4>
+            <ul className="slips">{key.slips.map((s, i) => <li key={i}><q><Prose>{s.says}</Prose></q> <Prose>{s.why}</Prose></li>)}</ul>
+          </>
+        )}
         <fieldset className="rate">
-          <legend>How did your answer compare?</legend>
+          <legend>{ai.reply ? "Disagree with the AI? Change the rating." : "How did your answer compare?"}</legend>
           <div>{CHOICES.map(([verdict, label]) => (
             <button key={verdict} type="button" className={verdict} aria-pressed={rating?.verdict === verdict} onClick={() => onRate(verdict)}>{label}</button>
           ))}</div>

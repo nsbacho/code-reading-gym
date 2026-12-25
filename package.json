@@ -9,6 +9,7 @@
     "test": "vitest run",
     "test:app": "playwright test",
     "test:checker": "node --test tests/*.test.mjs",
+    "test:ai": "node tools/judge.mjs",
     "check": "node tools/check.mjs content/java/*.json"
   },
   "dependencies": {

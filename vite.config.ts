@@ -28,5 +28,5 @@ export default defineConfig({
       },
     }),
   ],
-  test: { include: ["src/**/*.test.ts"] },
+  test: { include: ["src/**/*.test.ts", "server/src/**/*.test.ts"] },
 });

@@ -3,7 +3,8 @@ import { AnswerForm } from "./AnswerForm";
 import { chatText, flagsText } from "./chat";
 import { CodePanel, Prose } from "./Code";
 import { findItem, findSnippet, type Item, LEVELS, type PartName, type Question, rounds, TYPES } from "./content";
-import { Badge, Feedback } from "./Feedback";
+import { type AiReply, aiIsOn, askForFeedback, MAX_ANSWER, readPasscode, savePasscode, SERVER } from "./feedback";
+import { type AiState, Badge, Feedback } from "./FeedbackView";
 import { type Answer, emptyAnswer, isIncomplete, type Verdict } from "./marking";
 import {
   type Attempt, currentRound, draftKey, finishedRound, isRated, itemOf, latest, mistakes, overall, type Progress, submit, unfinished,
@@ -69,6 +70,7 @@ export function App() {
   else if (screen === "mistakes") content = <Mistakes {...props} />;
   else if (screen === "past") content = <Past {...props} />;
   else if (screen === "flags") content = <Flags {...props} />;
+  else if (screen === "ai" && SERVER) content = <AiSettings />;
 
   return (
     <>
@@ -147,6 +149,7 @@ function Home({ progress, update }: ScreenProps) {
         <a href="#/mistakes">Mistakes <span>{missed.length}</span></a>
         <a href="#/past">Past answers <span>{progress.attempts.length}</span></a>
         <a href="#/flags">Flagged problems <span>{flags}</span></a>
+        {SERVER && <a href="#/ai">AI feedback <span>{aiIsOn() ? "On" : "Off"}</span></a>}
       </nav>
     </main>
   );
@@ -221,6 +224,15 @@ function Review({ progress, update, attempt, item }: ScreenProps & { attempt: At
     attempts: p.attempts.map((a) => (a.id === attempt.id
       ? { ...a, ratings: { ...a.ratings, [questionId]: { verdict, by: "self", at: new Date().toISOString() } } } : a)),
   }));
+  const keepReply = (questionId: string, reply: AiReply) => update((p) => ({
+    ...p,
+    attempts: p.attempts.map((a) => (a.id === attempt.id ? {
+      ...a, ai: { ...a.ai, [questionId]: reply },
+      // Keep the learner's own rating if they gave one while the AI was answering.
+      ratings: { ...a.ratings, [questionId]: a.ratings[questionId] ?? { verdict: reply.verdict, by: "ai", at: new Date().toISOString() } },
+    } : a)),
+  }));
+  const ai = useAi(item, attempt, keepReply);
   const list = mistakes(progress);
   const mistake = item.kind === "deeper" ? undefined : list.find((m) => m.snippet === item.snippet);
   const isFollowUp = item.kind === "followUp" || item.part === "followUp";
@@ -237,7 +249,7 @@ function Review({ progress, update, attempt, item }: ScreenProps & { attempt: At
           <li key={q.id}>
             <Prompt question={q} number={numberOf(item, i)} />
             {attempt.ratings[q.id] && <Badge verdict={attempt.ratings[q.id]!.verdict} />}
-            <Feedback question={q} answer={attempt.answers[q.id] ?? emptyAnswer(q.answer)} rating={attempt.ratings[q.id]} onRate={(v) => rate(q.id, v)} />
+            <Feedback question={q} answer={attempt.answers[q.id] ?? emptyAnswer(q.answer)} rating={attempt.ratings[q.id]} ai={ai.stateOf(q.id)} onRate={(v) => rate(q.id, v)} />
           </li>
         ))}</ol>
         {item.picture && <section><h2>Picture it</h2><pre className="picture" tabIndex={0}>{item.picture.join("\n")}</pre></section>}
@@ -259,6 +271,67 @@ function Review({ progress, update, attempt, item }: ScreenProps & { attempt: At
         </section>
         <FlagForm update={update} item={item} />
       </Split>
+    </Page>
+  );
+}
+
+const sending = new Set<string>();
+
+/** Sends written answers to the AI as soon as they are submitted, and keeps track of what happened. */
+function useAi(item: Item, attempt: Attempt, keep: (questionId: string, reply: AiReply) => void) {
+  const [problems, setProblems] = useState<Record<string, string>>({});
+  const [, setTick] = useState(0);
+  const textOf = (questionId: string) => {
+    const answer = attempt.answers[questionId];
+    return answer?.kind === "explain" ? answer.text.trim() : "";
+  };
+  const ask = async (questionId: string) => {
+    const key = `${attempt.id}/${questionId}`;
+    const answer = textOf(questionId);
+    if (sending.has(key) || answer === "") return;
+    if (answer.length > MAX_ANSWER) {
+      setProblems((p) => ({ ...p, [questionId]: "This answer is too long for the AI to check." }));
+      return;
+    }
+    sending.add(key);
+    setProblems(({ [questionId]: _old, ...rest }) => rest);
+    setTick((n) => n + 1);
+    try {
+      keep(questionId, await askForFeedback({ item: item.id, part: item.part, question: questionId, answer }));
+    } catch (error) {
+      setProblems((p) => ({ ...p, [questionId]: (error as Error).message }));
+    } finally {
+      sending.delete(key);
+      setTick((n) => n + 1);
+    }
+  };
+  useEffect(() => {
+    if (!aiIsOn()) return;
+    for (const q of item.questions) if (q.answer.kind === "explain" && !attempt.ratings[q.id]) void ask(q.id);
+    // Only when the screen opens. Later tries come from the button.
+  }, []);
+  const stateOf = (questionId: string): AiState => {
+    if (sending.has(`${attempt.id}/${questionId}`)) return { waiting: true };
+    const reply = attempt.ai?.[questionId];
+    if (reply) return { reply };
+    const canAsk = aiIsOn() && textOf(questionId) !== "";
+    return { problem: problems[questionId], onAsk: canAsk ? () => void ask(questionId) : undefined };
+  };
+  return { stateOf };
+}
+
+function AiSettings() {
+  const [passcode, setPasscode] = useState(readPasscode);
+  const [on, setOn] = useState(aiIsOn);
+  const keep = (value: string) => { savePasscode(value); setPasscode(value); setOn(aiIsOn()); };
+  return (
+    <Page title="AI feedback">
+      <p>{on ? "AI feedback is on." : "AI feedback is off, so you rate sentence answers yourself."} When it's on, your sentence answers are sent to OpenAI to be checked. Don't put personal details in them. Everything else stays on this device.</p>
+      <form className="settings" onSubmit={(e) => { e.preventDefault(); keep(passcode.trim()); }}>
+        <label>Passcode<input type="password" autoComplete="off" value={passcode} onChange={(e) => setPasscode(e.target.value)} /></label>
+        <button type="submit" className="primary" disabled={passcode.trim() === ""}>{on ? "Save passcode" : "Turn on"}</button>
+        {on && <button type="button" onClick={() => keep("")}>Turn off</button>}
+      </form>
     </Page>
   );
 }

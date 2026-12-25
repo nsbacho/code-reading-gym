@@ -1,7 +1,8 @@
 import { findItem, followUpOf, type Item, type PartName, rounds } from "./content";
+import type { AiReply } from "./feedback";
 import { type Answer, mark, type Verdict } from "./marking";
 
-/** Who decided a rating. "ai" is reserved for later AI feedback. */
+/** Who decided a rating. The learner can overrule the AI. */
 export type RatedBy = "app" | "self" | "ai";
 export interface Rating { verdict: Verdict; by: RatedBy; at: string }
 
@@ -14,6 +15,8 @@ export interface Attempt {
   submittedAt: string;
   answers: Record<string, Answer>;
   ratings: Record<string, Rating>;
+  /** What the AI said about written answers. */
+  ai?: Record<string, AiReply>;
 }
 
 export interface Flag { id: string; exerciseId: string; part: PartName; note: string; at: string }

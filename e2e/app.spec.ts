@@ -184,3 +184,57 @@ test("the app opens with no connection", async ({ page, context }) => {
   await expect(page.getByRole("heading", { level: 1, name: snippets[0].title })).toBeVisible();
   expect(await page.evaluate(() => document.fonts.check('16px "JetBrains Mono Variable"'))).toBe(true);
 });
+
+const written = "/#/do/filtered-average.purpose/main";
+const reply = { verdict: "partly", right: "You saw that it is an `average`.", fix: "Only positive numbers count.", counterexample: "" };
+const cors = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "*" };
+async function turnOnAi(page: Page) {
+  await page.goto("/#/");
+  await page.getByRole("link", { name: /AI feedback/ }).click();
+  await page.getByLabel("Passcode").fill("open sesame");
+  await page.getByRole("button", { name: "Turn on" }).click();
+  await expect(page.getByText("AI feedback is on.")).toBeVisible();
+}
+
+test("the AI checks a written answer, and the learner can overrule it", async ({ page }) => {
+  const requests: any[] = [];
+  await page.route("https://feedback.test/feedback", async (route) => {
+    if (route.request().method() === "OPTIONS") return route.fulfill({ status: 204, headers: cors });
+    requests.push({ body: route.request().postDataJSON(), passcode: await route.request().headerValue("authorization") });
+    await route.fulfill({ json: reply, headers: cors });
+  });
+  await turnOnAi(page);
+  await page.goto(written);
+  await page.getByRole("textbox").fill("It gives the average.");
+  await page.getByRole("button", { name: "Check my answer" }).click();
+  await expect(page.getByRole("heading", { name: "What to fix" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Try this example" })).toHaveCount(0);
+  await expect(page.locator(".badge")).toHaveText("Partly correct");
+  await noSidewaysScroll(page);
+  await page.getByRole("button", { name: "Correct", exact: true }).click();
+  await expect(page.locator(".badge")).toHaveText("Correct");
+  await page.reload();
+  await expect(page.getByText("Only positive numbers count.")).toBeVisible();
+  await expect(page.locator(".badge")).toHaveText("Correct");
+  expect(requests).toEqual([{ passcode: "Bearer open%20sesame", body: { item: "filtered-average.purpose", part: "main", question: "purpose", answer: "It gives the average." } }]);
+});
+
+test("when the AI can't be reached, the learner can rate the answer or try again", async ({ page }) => {
+  let online = false;
+  await page.route("https://feedback.test/feedback", (route) => {
+    if (!online) return route.abort();
+    return route.request().method() === "OPTIONS" ? route.fulfill({ status: 204, headers: cors }) : route.fulfill({ json: reply, headers: cors });
+  });
+  await turnOnAi(page);
+  await page.goto(written);
+  await page.getByRole("textbox").fill("It gives the average.");
+  await page.getByRole("button", { name: "Check my answer" }).click();
+  await expect(page.getByText("You may be offline.")).toBeVisible();
+  await expect(page.getByText("Check your wording")).toBeVisible();
+  await page.getByRole("button", { name: "Missed it" }).click();
+  await expect(page.locator(".badge")).toHaveText("Missed");
+  online = true;
+  await page.getByRole("button", { name: "Try the AI again" }).click();
+  await expect(page.getByText("Only positive numbers count.")).toBeVisible();
+  await expect(page.locator(".badge")).toHaveText("Missed");
+});

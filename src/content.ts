@@ -1,5 +1,6 @@
 // The exercise format, as described in docs/exercise-format.md, and the exercises built into the app.
 import archive from "../content/archive/level-2-first-version.json";
+import level2 from "../content/java/level-2.json";
 
 export interface Slip { says: string; why: string }
 export interface CaseRow { input: string; expected?: string; throws?: string; why: string }
@@ -95,8 +96,9 @@ function itemsOf(snippet: Snippet): Item[] {
   ];
 }
 
-const packs = import.meta.glob<{ snippets: Snippet[] }>("../content/java/*.json", { eager: true, import: "default" });
-export const SNIPPETS: Snippet[] = Object.keys(packs).sort().flatMap((path) => packs[path]!.snippets);
+// Listed by hand, because the feedback server also uses this file and can't search folders.
+const packs = [level2] as unknown as { snippets: Snippet[] }[];
+export const SNIPPETS: Snippet[] = packs.flatMap((pack) => pack.snippets);
 export const LEVELS = [...new Set(SNIPPETS.map((s) => s.level))].sort((a, b) => a - b);
 
 // Exercises from before the switch to one question at a time. They are kept so that answers given then can still be read,

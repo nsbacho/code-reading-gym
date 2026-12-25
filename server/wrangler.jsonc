@@ -1,0 +1,8 @@
+{
+  // The secrets AI_KEY and PASSCODE are set in the Cloudflare dashboard. Never write them here.
+  "name": "code-reading-gym",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-12-01",
+  "vars": { "APP_ORIGIN": "https://nsbacho.github.io", "AI_MODEL": "gpt-6.1-terra" },
+  "ratelimits": [{ "name": "LIMIT", "namespace_id": "1001", "simple": { "limit": 15, "period": 60 } }]
+}

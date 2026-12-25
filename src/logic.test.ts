@@ -27,6 +27,10 @@ const first = rounds(2)[0]![0]!;
 const followUp = followUpOf(first.snippet);
 
 describe("the built-in questions", () => {
+  test("come from every file in content/java", () => {
+    const files = Object.values(import.meta.glob<{ snippets: { id: string }[] }>("../content/java/*.json", { eager: true, import: "default" }));
+    expect(files.flatMap((file) => file.snippets.map((s) => s.id)).sort()).toEqual(SNIPPETS.map((s) => s.id).sort());
+  });
   test.each(ITEMS)("$id $part marks its own answer key as correct and an empty form as wrong", (item) => {
     for (const q of item.questions) {
       expect(isIncomplete(emptyAnswer(q.answer))).toBe(true);

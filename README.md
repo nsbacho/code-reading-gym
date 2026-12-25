@@ -2,7 +2,7 @@
 
 An offline web app for practicing reading Java, for AP Computer Science A and beyond. You read a short piece of code, answer one question about it, and get feedback aimed at likely misreadings. The same code comes back in later rounds with a different question, sometimes with a small change. Anything you miss comes back on a later day with different code.
 
-Progress stays on your device. There are no accounts, and nothing you type is sent anywhere.
+Progress stays on your device, and there are no accounts. Optional AI feedback sends sentence answers to an AI company. Without it, nothing you type is sent anywhere.
 
 **`content/` contains the answers.** Don't read it if you want to solve the exercises fresh.
 
@@ -39,4 +39,13 @@ npm run test:app       # the app in a browser, at iPhone and iPad sizes
 | `src/progress.ts` | Rounds, mistakes and follow-ups |
 | `src/App.tsx` | The screens |
 
-Written answers are rated by the learner for now. They are saved in full, and each rating records who gave it, so that AI feedback can be added later.
+## AI feedback
+
+The app can ask an AI to check sentence answers. It is off until `VITE_FEEDBACK_SERVER` holds the feedback server's address when the app is built, and the learner enters the passcode.
+
+- `server/` is a Cloudflare Worker. It looks up the question, fills in the template in `server/src/prompt.ts`, and asks the AI for a reply in a fixed form.
+- `AI_KEY` and `PASSCODE` are secrets set in the Cloudflare dashboard. **Never put them in this repository.**
+- `AI_MODEL` in `server/wrangler.jsonc` chooses the model. `server/src/openai.ts` is the only file that knows which company is used.
+- `npm run test:ai` sends the answers in `server/samples.json` to the server and compares its verdicts with the expected ones. It uses paid credit. Run it after every change to the template or the model.
+
+Answers are saved in full, and each rating records who gave it. The learner can always change the AI's rating, and rates the answer when the AI can't be reached.
