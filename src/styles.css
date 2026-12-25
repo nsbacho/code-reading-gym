@@ -84,8 +84,8 @@ nav span { color: var(--muted); font-variant-numeric: tabular-nums; }
 .intro { margin-bottom: .75rem; }
 .code-label { color: var(--muted); margin-block: .75rem .35rem; }
 .code {
-  margin: 0; padding: .9rem 1rem; overflow-x: auto; color: #e4eaf0; background: var(--code-ground); border-radius: .75rem;
-  font-size: clamp(.78rem, 3.35vw, .9375rem); line-height: 1.5; tab-size: 4;
+  margin: 0; padding: .9rem .75rem; overflow-x: auto; color: #e4eaf0; background: var(--code-ground); border-radius: .75rem;
+  font-size: clamp(.7rem, 3.2vw, .9375rem); line-height: 1.5; tab-size: 4;
 }
 .code code { font-size: inherit; overflow-wrap: normal; }
 .t-comment { color: #a5b3c0; font-style: italic; } .t-string { color: #a8dba8; } .t-keyword { color: #8fb4ff; } .t-type { color: #e8c98a; } .t-number { color: #f2b0a0; }

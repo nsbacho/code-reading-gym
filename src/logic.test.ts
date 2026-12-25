@@ -1,36 +1,34 @@
 import { describe, expect, test } from "vitest";
 import { chatText } from "./chat";
-import { EXERCISES, type Exercise, type PartName, partOf, type Question, TYPE_ORDER } from "./content";
+import { findItem, followUpOf, type Item, ITEMS, type Question, rounds, SNIPPETS } from "./content";
 import { type Answer, caseIsRight, emptyAnswer, isIncomplete, mark, sameValue } from "./marking";
-import { type Attempt, currentRound, emptyProgress, finishedRound, isRated, mistakes, overall, type Progress, submit, unfinished } from "./progress";
+import { type Attempt, currentRound, emptyProgress, finishedRound, isRated, latest, mistakes, overall, type Progress, submit, unfinished } from "./progress";
 
 const perfect = (q: Question): Answer => {
   const key = q.answer;
   switch (key.kind) {
     case "explain": return { kind: "explain", text: key.model };
     case "output": return { kind: "output", text: key.expected };
+    case "value": return { kind: "value", text: key.expected ?? "", error: key.throws !== undefined };
     case "cases": return { kind: "cases", rows: key.rows.map((r) => ({ text: r.expected ?? "", error: r.throws !== undefined })) };
     case "trace": return { kind: "trace", rows: key.rows };
   }
 };
-const parts = EXERCISES.flatMap((e) => (["main", "followUp"] as PartName[]).map((name) => ({ e, name, part: partOf(e, name) })));
 
-function attempt(e: Exercise, part: PartName, day: number, good: boolean): Attempt {
-  const answers = Object.fromEntries(partOf(e, part).questions.map((q) => [q.id, good ? perfect(q) : emptyAnswer(q.answer)]));
+function attempt(item: Item, day: number, good: boolean): Attempt {
+  const answers = Object.fromEntries(item.questions.map((q) => [q.id, good ? perfect(q) : emptyAnswer(q.answer)]));
   const at = new Date(2027, 0, day, 21, 30);
-  const result = submit(e, part, answers, at, `${e.id}-${part}-${day}`);
-  for (const q of partOf(e, part).questions) result.ratings[q.id] ??= { verdict: good ? "correct" : "missed", by: "self", at: at.toISOString() };
+  const result = submit(item, answers, at, `${item.id}-${item.part}-${day}`);
+  for (const q of item.questions) result.ratings[q.id] ??= { verdict: good ? "correct" : "missed", by: "self", at: at.toISOString() };
   return result;
 }
 const withAttempts = (...attempts: Attempt[]): Progress => ({ ...emptyProgress(), attempts });
-const [first, second] = EXERCISES as [Exercise, Exercise];
+const first = rounds(2)[0]![0]!;
+const followUp = followUpOf(first.snippet);
 
-describe("the built-in exercises", () => {
-  test("cover each type once at level 2", () => {
-    expect(EXERCISES.filter((e) => e.level === 2).map((e) => e.type).sort()).toEqual([...TYPE_ORDER].sort());
-  });
-  test.each(parts)("$e.id $name marks its own answer key as correct and an empty form as wrong", ({ part }) => {
-    for (const q of part.questions) {
+describe("the built-in questions", () => {
+  test.each(ITEMS)("$id $part marks its own answer key as correct and an empty form as wrong", (item) => {
+    for (const q of item.questions) {
       expect(isIncomplete(emptyAnswer(q.answer))).toBe(true);
       if (q.answer.kind === "explain") expect(mark(q.answer, perfect(q))).toEqual({});
       else {
@@ -39,10 +37,21 @@ describe("the built-in exercises", () => {
       }
     }
   });
-  test.each(parts)("$e.id $name explains every wrong answer it lists", ({ part }) => {
-    for (const { answer } of part.questions) {
+  test.each(ITEMS)("$id $part explains every wrong answer it lists", (item) => {
+    for (const { answer } of item.questions) {
       if (answer.kind === "output") for (const w of answer.commonWrong) expect(mark(answer, { kind: "output", text: w.text })).toEqual({ verdict: "missed", note: w.why });
+      if (answer.kind === "value") for (const w of answer.commonWrong) expect(mark(answer, { kind: "value", text: w.text ?? "", error: w.error ?? false })).toEqual({ verdict: "missed", note: w.why });
       if (answer.kind === "trace") for (const w of answer.commonWrong) expect(mark(answer, { kind: "trace", rows: w.rows })).toEqual({ verdict: "partly", note: w.why });
+    }
+  });
+  test("ask one thing at a time, except in the archive", () => {
+    for (const item of ITEMS) if (item.kind !== "archived") expect(item.questions).toHaveLength(1);
+  });
+  test("change the code only where a question says so", () => {
+    for (const s of SNIPPETS) for (const q of s.questions) {
+      const item = findItem(`${s.id}.${q.id}`, "main")!;
+      expect([...item.code, ...(item.usage ?? [])].join("\n") !== [...s.code, ...(s.usage ?? [])].join("\n")).toBe(q.change !== undefined);
+      expect(findItem(item.id, "deeper")!.code).toEqual(item.code);
     }
   });
 });
@@ -55,11 +64,11 @@ describe("comparing values", () => {
   test.each([["", '""'], ["5", "6"], ["Ell", '"ell"'], ["", "0"], ["{1, 2}", "{12}"], ["4", "4.5"]])(
     "%s does not match %s", (entered, expected) => expect(sameValue(entered, expected)).toBe(false));
   test("an expected error accepts the button or the word", () => {
-    const row = { input: "f()", throws: "ArithmeticException", why: "" };
+    const row = { throws: "ArithmeticException" };
     expect(caseIsRight(row, { text: "", error: true })).toBe(true);
     expect(caseIsRight(row, { text: "error", error: false })).toBe(true);
     expect(caseIsRight(row, { text: "0", error: false })).toBe(false);
-    expect(caseIsRight({ input: "f()", expected: "0", why: "" }, { text: "0", error: true })).toBe(false);
+    expect(caseIsRight({ expected: "0" }, { text: "0", error: true })).toBe(false);
   });
   test("output needs exact spacing, but close answers are partly right", () => {
     const key = { kind: "output" as const, expected: "4 4", commonWrong: [] };
@@ -70,42 +79,66 @@ describe("comparing values", () => {
 
 describe("progress", () => {
   test("a miss comes back the next day and leaves when the follow-up is right", () => {
-    const missed = attempt(first, "main", 4, false);
-    expect(mistakes(withAttempts(missed), EXERCISES)).toEqual([{ exercise: first, dueOn: new Date(2027, 0, 5) }]);
-    const again = attempt(first, "followUp", 5, false);
-    expect(mistakes(withAttempts(missed, again), EXERCISES)[0]!.dueOn).toEqual(new Date(2027, 0, 6));
-    expect(mistakes(withAttempts(missed, again, attempt(first, "followUp", 6, true)), EXERCISES)).toEqual([]);
+    const missed = attempt(first, 4, false);
+    expect(mistakes(withAttempts(missed))).toEqual([{ snippet: first.snippet, followUp, dueOn: new Date(2027, 0, 5) }]);
+    const again = attempt(followUp, 5, false);
+    expect(mistakes(withAttempts(missed, again))[0]!.dueOn).toEqual(new Date(2027, 0, 6));
+    expect(mistakes(withAttempts(missed, again, attempt(followUp, 6, true)))).toEqual([]);
   });
-  test("repeating the original correctly does not clear a mistake", () => {
-    expect(mistakes(withAttempts(attempt(first, "main", 4, false), attempt(first, "main", 5, true)), EXERCISES)).toHaveLength(1);
+  test("answering the original correctly does not clear a mistake", () => {
+    expect(mistakes(withAttempts(attempt(first, 4, false), attempt(first, 5, true)))).toHaveLength(1);
   });
-  test("an attempt waits until its written answers are rated", () => {
-    const answers = Object.fromEntries(first.questions.map((q) => [q.id, perfect(q)]));
-    const open = submit(first, "main", answers, new Date(), "x");
-    expect(isRated(open, first)).toBe(false);
-    expect(unfinished(withAttempts(open), EXERCISES)).toBe(open);
-    expect(mistakes(withAttempts(open), EXERCISES)).toEqual([]);
+  test("a missed Go deeper question is not a mistake", () => {
+    expect(mistakes(withAttempts(attempt(findItem(first.id, "deeper")!, 4, false)))).toEqual([]);
+  });
+  test("a written answer waits until it is rated", () => {
+    const item = ITEMS.find((i) => i.kind === "question" && i.questions[0]!.answer.kind === "explain")!;
+    const answers = Object.fromEntries(item.questions.map((q) => [q.id, perfect(q)]));
+    const open = submit(item, answers, new Date(), "x");
+    expect(isRated(open, item)).toBe(false);
+    expect(unfinished(withAttempts(open))).toBe(open);
+    expect(mistakes(withAttempts(open))).toEqual([]);
     expect(open.answers).toEqual(answers);
   });
-  test("one weak answer makes the whole exercise partly correct", () => {
-    const a = attempt(first, "main", 4, true);
-    a.ratings[first.questions[0]!.id]!.verdict = "missed";
-    expect(overall(a)).toBe("partly");
-  });
-  test("practice goes through the types in order, then reports the finished round", () => {
+  test("a round covers every snippet once, and the code comes back only after five other questions", () => {
     let progress = emptyProgress();
-    const seen: string[] = [];
-    for (let e = currentRound(progress, EXERCISES, 2)?.next; e; e = currentRound(progress, EXERCISES, 2)?.next) {
-      expect(finishedRound(progress, EXERCISES, e)).toBeUndefined();
-      seen.push(e.type);
-      progress = withAttempts(...progress.attempts, attempt(e, "main", 4, true));
+    const seen: Item[] = [];
+    for (let item = currentRound(progress, 2)?.next; item; item = currentRound(progress, 2)?.next) {
+      expect(finishedRound(progress, item)).toBeUndefined();
+      seen.push(item);
+      progress = withAttempts(...progress.attempts, attempt(item, 4, true));
+      expect(finishedRound(progress, item)).toBe(seen.length % 8 === 0 ? seen.length / 8 : undefined);
     }
-    expect(seen).toEqual(TYPE_ORDER);
-    expect(finishedRound(progress, EXERCISES, second)?.exercises).toHaveLength(8);
+    expect(seen).toHaveLength(24);
+    seen.forEach((item, i) => {
+      const before = seen.slice(0, i).findLastIndex((other) => other.snippet === item.snippet);
+      if (before !== -1) expect(i - before).toBeGreaterThan(4);
+    });
+  });
+});
+
+describe("progress saved before the switch to one question at a time", () => {
+  const old = findItem("branch-order", "main")!;
+  test("is still found, and a miss leads to the new follow-up", () => {
+    expect(old.questions).toHaveLength(3);
+    const saved = attempt(old, 4, true);
+    saved.ratings.order!.verdict = "missed";
+    expect(overall(saved)).toBe("partly");
+    const list = mistakes(withAttempts(saved));
+    expect(list.map((m) => m.followUp.id)).toEqual(["branch-order.follow-up"]);
+    expect(mistakes(withAttempts(saved, attempt(list[0]!.followUp, 5, true)))).toEqual([]);
+  });
+  test("does not count as answering the new questions", () => {
+    const progress = withAttempts(attempt(old, 4, true));
+    expect(currentRound(progress, 2)!.items.every((item) => !latest(progress, item))).toBe(true);
+  });
+  test("every archived exercise has a snippet to follow up", () => {
+    for (const item of ITEMS) expect(followUpOf(item.snippet)).toBeDefined();
   });
 });
 
 test("the chat text holds the code, my answer, the key and who rated it", () => {
-  const text = chatText(second, attempt(second, "main", 4, true));
-  for (const piece of [second.code[2]!, second.questions[1]!.prompt, "i | high | changes", "(marked by the app)", "(my own rating)"]) expect(text).toContain(piece);
+  const item = findItem("new-highs.table", "main")!;
+  const text = chatText(item, attempt(item, 4, true));
+  for (const piece of [item.code[2]!, item.questions[0]!.prompt, "i | high", "(marked by the app)"]) expect(text).toContain(piece);
 });

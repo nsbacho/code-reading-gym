@@ -1,3 +1,4 @@
+import { Prose } from "./Code";
 import type { Question } from "./content";
 import { type Answer, caseIsRight, filledRows, mark, traceRowIsRight, type Verdict } from "./marking";
 import type { Rating } from "./progress";
@@ -31,11 +32,11 @@ export function Feedback({ question, answer, rating, onRate }: Props) {
         <h4>Your answer</h4>
         <Mine text={answer.text} />
         <h4>Model answer</h4>
-        <p>{key.model}</p>
+        <p><Prose>{key.model}</Prose></p>
         <h4>Check your wording</h4>
-        <ul className="look-for">{key.lookFor.map((q, i) => <li key={i}><label><input type="checkbox" /> <span>{q}</span></label></li>)}</ul>
+        <ul className="look-for">{key.lookFor.map((q, i) => <li key={i}><label><input type="checkbox" /> <span><Prose>{q}</Prose></span></label></li>)}</ul>
         <h4>Did you read it one of these ways?</h4>
-        <ul className="slips">{key.slips.map((s, i) => <li key={i}><q>{s.says}</q> {s.why}</li>)}</ul>
+        <ul className="slips">{key.slips.map((s, i) => <li key={i}><q><Prose>{s.says}</Prose></q> <Prose>{s.why}</Prose></li>)}</ul>
         <fieldset className="rate">
           <legend>How did your answer compare?</legend>
           <div>{CHOICES.map(([verdict, label]) => (
@@ -70,10 +71,21 @@ export function Feedback({ question, answer, rating, onRate }: Props) {
     return (
       <div className="feedback">
         {!right && <><h4>Your table</h4>{mine.length ? <Trace columns={key.columns} rows={mine} marks={key.rows} /> : <Mine text="" />}</>}
-        {note && <p className="note">{note}</p>}
+        {note && <p className="note"><Prose>{note}</Prose></p>}
         <h4>{right ? "Your table is right" : "Correct table"}</h4>
         <Trace columns={key.columns} rows={key.rows} />
-        <p>{question.explanation}</p>
+        <p><Prose>{question.explanation ?? ""}</Prose></p>
+      </div>
+    );
+  }
+  if (key.kind === "value" && answer.kind === "value") {
+    return (
+      <div className="feedback">
+        {rating?.verdict !== "correct" && <><h4>Your answer</h4>{answer.error ? <p className="mine">It causes an error.</p> : answer.text.trim() ? <pre className="shown">{answer.text}</pre> : <Mine text="" />}</>}
+        {note && <p className="note"><Prose>{note}</Prose></p>}
+        <h4>Correct answer</h4>
+        <pre className="shown">{key.throws ? `Error: ${key.throws}` : key.expected}</pre>
+        <p><Prose>{question.explanation ?? ""}</Prose></p>
       </div>
     );
   }
@@ -81,10 +93,10 @@ export function Feedback({ question, answer, rating, onRate }: Props) {
     return (
       <div className="feedback">
         {rating?.verdict !== "correct" && <><h4>Your answer</h4>{answer.text.trim() ? <pre className="shown">{answer.text}</pre> : <Mine text="" />}</>}
-        {note && <p className="note">{note}</p>}
+        {note && <p className="note"><Prose>{note}</Prose></p>}
         <h4>Correct answer</h4>
         <pre className="shown">{key.expected}</pre>
-        <p>{question.explanation}</p>
+        <p><Prose>{question.explanation ?? ""}</Prose></p>
       </div>
     );
   }

@@ -1,32 +1,63 @@
 // The exercise format, as described in docs/exercise-format.md, and the exercises built into the app.
+import archive from "../content/archive/level-2-first-version.json";
 
 export interface Slip { says: string; why: string }
 export interface CaseRow { input: string; expected?: string; throws?: string; why: string }
+export interface WrongValue { text?: string; error?: boolean; why: string }
 
 export type AnswerKey =
   | { kind: "explain"; model: string; lookFor: string[]; slips: Slip[] }
-  | { kind: "cases"; rows: CaseRow[] }
+  | { kind: "value"; expected?: string; throws?: string; canError?: boolean; commonWrong: WrongValue[] }
   | { kind: "output"; expected: string; commonWrong: { text: string; why: string }[] }
-  | { kind: "trace"; columns: string[]; rows: string[][]; commonWrong: { rows: string[][]; why: string }[] };
+  | { kind: "trace"; columns: string[]; rows: string[][]; commonWrong: { rows: string[][]; why: string }[] }
+  /** Used only by archived exercises. */
+  | { kind: "cases"; rows: CaseRow[] };
 
-export interface Question { id: string; prompt: string; explanation?: string; answer: AnswerKey }
+export interface Question { id: string; prompt: string; input?: string; explanation?: string; answer: AnswerKey }
 
-export interface Part { intro?: string; code: string[]; usage?: string[]; questions: Question[] }
-
-export interface Exercise extends Part {
+export type Change = [from: string, to: string][];
+interface DeeperQuestion extends Omit<Question, "id"> {}
+interface SnippetQuestion extends Question {
+  type: ExerciseType;
+  intro?: string;
+  change?: Change;
+  picture?: string[];
+  deeper: DeeperQuestion;
+}
+/** A piece of code that comes back in later rounds, with a different question each time. */
+export interface Snippet {
   id: string;
-  status: "draft" | "ready";
+  level: number;
+  title: string;
+  intro?: string;
+  code: string[];
+  usage?: string[];
+  takeaway: string;
+  questions: SnippetQuestion[];
+  followUp: { intro?: string; code: string[]; usage?: string[]; question: Question & { type: ExerciseType } };
+}
+
+export type PartName = "main" | "deeper" | "followUp";
+
+/** What one screen shows: some code and what is asked about it. Archived items can hold several questions. */
+export interface Item {
+  id: string;
+  part: PartName;
+  kind: "question" | "deeper" | "followUp" | "archived";
+  /** The snippet it belongs to. A missed question brings back this snippet's follow-up. */
+  snippet: string;
   type: ExerciseType;
   level: number;
   title: string;
-  topics: string[];
-  trap: string;
+  intro?: string;
+  code: string[];
+  usage?: string[];
+  /** True when the code differs from the version shown in the snippet's first round. */
+  changed: boolean;
+  questions: Question[];
   picture?: string[];
   takeaway: string;
-  followUp: Part;
 }
-
-export type PartName = "main" | "followUp";
 
 export const TYPES = {
   "output-prediction": "Output prediction",
@@ -39,12 +70,63 @@ export const TYPES = {
   "comparing-solutions": "Comparing solutions",
 } as const;
 export type ExerciseType = keyof typeof TYPES;
-export const TYPE_ORDER = Object.keys(TYPES) as ExerciseType[];
 
-const packs = import.meta.glob<{ exercises: Exercise[] }>("../content/java/*.json", { eager: true, import: "default" });
-export const EXERCISES: Exercise[] = Object.keys(packs).sort().flatMap((path) => packs[path]!.exercises);
+/** Applies a question's changes to the snippet's code. The checker makes sure each old text appears once. */
+export function changedCode(code: string[], usage: string[] | undefined, change: Change = []) {
+  const swap = (lines: string[]) => change.reduce((text, [from, to]) => text.replace(from, () => to), lines.join("\n")).split("\n");
+  return { code: swap(code), ...(usage && { usage: swap(usage) }) };
+}
 
-export const LEVELS = [...new Set(EXERCISES.map((e) => e.level))].sort((a, b) => a - b);
+function itemsOf(snippet: Snippet): Item[] {
+  const shared = { snippet: snippet.id, level: snippet.level, takeaway: snippet.takeaway };
+  const { question, ...followUpCode } = snippet.followUp;
+  return [
+    ...snippet.questions.flatMap((q): Item[] => {
+      const main: Item = {
+        ...shared, ...changedCode(snippet.code, snippet.usage, q.change), id: `${snippet.id}.${q.id}`, part: "main", kind: "question",
+        type: q.type, title: snippet.title, intro: q.intro ?? snippet.intro, changed: q.change !== undefined, questions: [q], picture: q.picture,
+      };
+      return [main, { ...main, part: "deeper", kind: "deeper", picture: undefined, questions: [{ ...q.deeper, id: "deeper" }] }];
+    }),
+    {
+      ...shared, ...followUpCode, id: `${snippet.id}.follow-up`, part: "main", kind: "followUp",
+      type: question.type, title: "Same trap, different code", changed: false, questions: [question],
+    },
+  ];
+}
 
-export const findExercise = (id: string) => EXERCISES.find((e) => e.id === id);
-export const partOf = (exercise: Exercise, name: PartName): Part => (name === "main" ? exercise : exercise.followUp);
+const packs = import.meta.glob<{ snippets: Snippet[] }>("../content/java/*.json", { eager: true, import: "default" });
+export const SNIPPETS: Snippet[] = Object.keys(packs).sort().flatMap((path) => packs[path]!.snippets);
+export const LEVELS = [...new Set(SNIPPETS.map((s) => s.level))].sort((a, b) => a - b);
+
+// Exercises from before the switch to one question at a time. They are kept so that answers given then can still be read,
+// rated and followed up. Never remove an id from here, because saved progress refers to it.
+interface ArchivedPart { intro?: string; code: string[]; usage?: string[]; questions: Question[] }
+interface Archived extends ArchivedPart { id: string; type: ExerciseType; level: number; title: string; picture?: string[]; takeaway: string; followUp: ArchivedPart }
+const RENAMED: Record<string, string> = { "all-positive": "starts-with-a" };
+const archivedItems = (archive.exercises as unknown as Archived[]).flatMap((e): Item[] => {
+  const shared = { id: e.id, kind: "archived" as const, snippet: RENAMED[e.id] ?? e.id, type: e.type, level: e.level, title: e.title, takeaway: e.takeaway, changed: false };
+  const partOf = ({ intro, code, usage, questions }: ArchivedPart) => ({ intro, code, usage, questions });
+  return [{ ...shared, ...partOf(e), part: "main", picture: e.picture }, { ...shared, ...partOf(e.followUp), part: "followUp" }];
+});
+
+export const ITEMS: Item[] = [...SNIPPETS.flatMap(itemsOf), ...archivedItems];
+const byKey = new Map(ITEMS.map((item) => [`${item.id}/${item.part}`, item]));
+
+export const findItem = (id: string, part: PartName) => byKey.get(`${id}/${part}`);
+export const followUpOf = (snippet: string) => findItem(`${snippet}.follow-up`, "main")!;
+export const findSnippet = (id: string) => SNIPPETS.find((s) => s.id === id);
+
+/**
+ * The questions of a level in rounds. Each round asks one question about each snippet.
+ * Later rounds start at a different snippet, so the code never comes back in the same place.
+ */
+export function rounds(level: number): Item[][] {
+  const snippets = SNIPPETS.filter((s) => s.level === level);
+  const count = Math.max(0, ...snippets.map((s) => s.questions.length));
+  return Array.from({ length: count }, (_, i) => {
+    const start = (i * 3) % snippets.length;
+    return [...snippets.slice(start), ...snippets.slice(0, start)]
+      .flatMap((s) => (s.questions[i] ? [findItem(`${s.id}.${s.questions[i].id}`, "main")!] : []));
+  });
+}

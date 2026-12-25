@@ -1,12 +1,12 @@
 import { type ReactNode, useCallback, useEffect, useRef, useState } from "react";
 import { AnswerForm } from "./AnswerForm";
 import { chatText, flagsText } from "./chat";
-import { CodePanel } from "./Code";
-import { EXERCISES, type Exercise, findExercise, LEVELS, type Part, type PartName, partOf, TYPES } from "./content";
+import { CodePanel, Prose } from "./Code";
+import { findItem, findSnippet, type Item, LEVELS, type PartName, type Question, rounds, TYPES } from "./content";
 import { Badge, Feedback } from "./Feedback";
 import { type Answer, emptyAnswer, isIncomplete, type Verdict } from "./marking";
 import {
-  type Attempt, currentRound, draftKey, finishedRound, isRated, latestMain, mistakes, overall, type Progress, rounds, submit, unfinished,
+  type Attempt, currentRound, draftKey, finishedRound, isRated, itemOf, latest, mistakes, overall, type Progress, submit, unfinished,
 } from "./progress";
 import { load, save } from "./storage";
 
@@ -15,7 +15,7 @@ interface ScreenProps { progress: Progress; update: Update }
 
 const go = (path: string) => { location.hash = path; };
 const swapTo = (path: string) => location.replace(`#${path}`);
-const doPath = (exercise: Exercise, part: PartName) => `/do/${exercise.id}/${part}`;
+const doPath = (item: Item) => `/do/${item.id}/${item.part}`;
 const day = new Intl.DateTimeFormat(undefined, { weekday: "short", month: "short", day: "numeric" });
 const count = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 
@@ -44,15 +44,15 @@ export function App() {
   const [loaded] = useState(load);
   const [progress, setProgress] = useState(loaded.progress);
   const [notSaved, setNotSaved] = useState(loaded.problem === "blocked");
-  const latest = useRef(progress);
+  const current = useRef(progress);
   const update: Update = useCallback((change) => {
-    latest.current = change(latest.current);
-    setProgress(latest.current);
-    setNotSaved(!save(latest.current));
+    current.current = change(current.current);
+    setProgress(current.current);
+    setNotSaved(!save(current.current));
   }, []);
   useEffect(() => {
     // Another tab saved something, so continue from that instead of overwriting it.
-    const changed = () => { latest.current = load().progress; setProgress(latest.current); };
+    const changed = () => { current.current = load().progress; setProgress(current.current); };
     addEventListener("storage", changed);
     return () => removeEventListener("storage", changed);
   }, []);
@@ -60,10 +60,11 @@ export function App() {
   const [screen = "", id = "", extra = ""] = useRoute();
   const props = { progress, update };
   let content: ReactNode = <Home {...props} />;
-  const exercise = findExercise(id);
+  const item = screen === "do" ? findItem(id, extra as PartName) : undefined;
   const attempt = progress.attempts.find((a) => a.id === id);
-  if (screen === "do" && exercise && (extra === "main" || extra === "followUp")) content = <Practice key={id + extra} {...props} exercise={exercise} partName={extra} />;
-  else if (screen === "review" && attempt && findExercise(attempt.exerciseId)) content = <Review key={id} {...props} attempt={attempt} exercise={findExercise(attempt.exerciseId)!} />;
+  const answered = attempt && itemOf(attempt);
+  if (item) content = <Practice key={id + extra} {...props} item={item} />;
+  else if (screen === "review" && attempt && answered) content = <Review key={id} {...props} attempt={attempt} item={answered} />;
   else if (screen === "round") content = <RoundSummary {...props} level={Number(id)} number={Number(extra)} />;
   else if (screen === "mistakes") content = <Mistakes {...props} />;
   else if (screen === "past") content = <Past {...props} />;
@@ -96,9 +97,9 @@ function Home({ progress, update }: ScreenProps) {
   const now = useNow();
   useEffect(() => { document.title = "Code Reading Gym"; }, []);
   const level = progress.level !== null && LEVELS.includes(progress.level) ? progress.level : LEVELS[0]!;
-  const round = currentRound(progress, EXERCISES, level)!;
-  const open = unfinished(progress, EXERCISES);
-  const missed = mistakes(progress, EXERCISES);
+  const round = currentRound(progress, level)!;
+  const open = unfinished(progress);
+  const missed = mistakes(progress);
   const due = missed.filter((m) => m.dueOn <= now);
   const flags = progress.flags.length;
   return (
@@ -109,8 +110,8 @@ function Home({ progress, update }: ScreenProps) {
       )}
       {open && (
         <section className="card due">
-          <h2>Finish rating your last answers</h2>
-          <p>{findExercise(open.exerciseId)!.title}</p>
+          <h2>Finish rating your last answer</h2>
+          <p>{itemOf(open)!.title}</p>
           <button type="button" className="primary" onClick={() => go(`/review/${open.id}`)}>Continue</button>
         </section>
       )}
@@ -118,7 +119,7 @@ function Home({ progress, update }: ScreenProps) {
         <section className="card due">
           <h2>{count(due.length, "follow-up")} ready</h2>
           <p>Different code, same trap as something you missed.</p>
-          <button type="button" className="primary" onClick={() => go(doPath(due[0]!.exercise, "followUp"))}>Try a follow-up</button>
+          <button type="button" className="primary" onClick={() => go(doPath(due[0]!.followUp))}>Try a follow-up</button>
         </section>
       )}
       <section className="card">
@@ -128,8 +129,8 @@ function Home({ progress, update }: ScreenProps) {
           ))}</div>
         )}
         <h2>Level {level}, round {round.number}</h2>
-        <ol className="round">{round.exercises.map((e) => {
-          const done = latestMain(progress, e.id);
+        <ol className="round">{round.items.map((e) => {
+          const done = latest(progress, e);
           return (
             <li key={e.id} className={e === round.next ? "next" : undefined}>
               <span>{TYPES[e.type]}</span>
@@ -139,8 +140,8 @@ function Home({ progress, update }: ScreenProps) {
           );
         })}</ol>
         {round.next
-          ? <button type="button" className="primary" onClick={() => go(doPath(round.next!, "main"))}>Practice {TYPES[round.next.type].toLowerCase()}</button>
-          : <><p>You've done every level {level} exercise.</p><button type="button" className="primary" onClick={() => go(`/round/${level}/${round.number}`)}>See how the round went</button></>}
+          ? <button type="button" className="primary" onClick={() => go(doPath(round.next!))}>{round.next === round.items[0] ? "Start the round" : "Next question"}</button>
+          : <><p>You've answered every level {level} question.</p><button type="button" className="primary" onClick={() => go(`/round/${level}/${round.number}`)}>See how the round went</button></>}
       </section>
       <nav aria-label="More">
         <a href="#/mistakes">Mistakes <span>{missed.length}</span></a>
@@ -151,17 +152,26 @@ function Home({ progress, update }: ScreenProps) {
   );
 }
 
-const eyebrow = (exercise: Exercise, part: PartName) => `${TYPES[exercise.type]}, level ${exercise.level}${part === "followUp" ? ", follow-up" : ""}`;
+const LABELS = { question: "", deeper: ", go deeper", followUp: ", follow-up", archived: "" };
+const eyebrow = (item: Item) => `${TYPES[item.type]}, level ${item.level}${item.part === "followUp" ? LABELS.followUp : LABELS[item.kind]}`;
 
-function Practice({ progress, update, exercise, partName }: ScreenProps & { exercise: Exercise; partName: PartName }) {
-  const part = partOf(exercise, partName);
-  const key = draftKey(exercise.id, partName);
+const Prompt = ({ question, number, id }: { question: Question; number: number | undefined; id?: string }) => (
+  <>
+    <h2 id={id}>{number && <><span className="number">{number}</span> </>}<Prose>{question.prompt}</Prose></h2>
+    {question.input && !question.prompt.includes(`\`${question.input}\``) && <pre className="code">{question.input}</pre>}
+  </>
+);
+const numberOf = (item: Item, index: number) => (item.questions.length > 1 ? index + 1 : undefined);
+
+function Practice({ progress, update, item }: ScreenProps & { item: Item }) {
+  const key = draftKey(item);
   const draft = progress.drafts[key] ?? {};
   const [asking, setAsking] = useState(false);
-  const answers = Object.fromEntries(part.questions.map((q) => [q.id, draft[q.id] ?? emptyAnswer(q.answer)]));
-  const blank = part.questions.flatMap((q, i) => (isIncomplete(answers[q.id]!) ? [i + 1] : []));
+  const answers = Object.fromEntries(item.questions.map((q) => [q.id, draft[q.id] ?? emptyAnswer(q.answer)]));
+  const blank = item.questions.some((q) => isIncomplete(answers[q.id]!));
+  const seenBefore = item.changed && item.kind === "question" && progress.attempts.some((a) => itemOf(a)?.snippet === item.snippet);
   const send = () => {
-    const attempt = submit(exercise, partName, answers, new Date(), crypto.randomUUID());
+    const attempt = submit(item, answers, new Date(), crypto.randomUUID());
     update((p) => {
       const { [key]: _sent, ...drafts } = p.drafts;
       return { ...p, drafts, attempts: [...p.attempts, attempt] };
@@ -173,73 +183,81 @@ function Practice({ progress, update, exercise, partName }: ScreenProps & { exer
     update((p) => ({ ...p, drafts: { ...p.drafts, [key]: { ...p.drafts[key], [id]: answer } } }));
   };
   return (
-    <Page title={partName === "main" ? exercise.title : "Same trap, different code"} eyebrow={eyebrow(exercise, partName)} wide>
-      <Split part={part}>
-        <form onSubmit={(e) => { e.preventDefault(); if (blank.length > 0 && !asking) setAsking(true); else send(); }}>
-          <ol className="questions">{part.questions.map((q, i) => (
+    <Page title={item.title} eyebrow={eyebrow(item)} wide>
+      <Split item={item} note={seenBefore ? "You've seen similar code before. Something is different this time." : undefined}>
+        <form onSubmit={(e) => { e.preventDefault(); if (blank && !asking) setAsking(true); else send(); }}>
+          <ol className="questions">{item.questions.map((q, i) => (
             <li key={q.id}>
-              <h2 id={`q-${q.id}`}><span className="number">{i + 1}</span> {q.prompt}</h2>
+              <Prompt question={q} number={numberOf(item, i)} id={`q-${q.id}`} />
               <AnswerForm answerKey={q.answer} answer={answers[q.id]!} labelledBy={`q-${q.id}`} onChange={(a) => change(q.id, a)} />
             </li>
           ))}</ol>
-          {asking && <p className="tip" role="alert">{blank.length === 1 ? `Question ${blank[0]} isn't finished.` : `Questions ${blank.join(", ")} aren't finished.`} You can't change your answers after you submit.</p>}
-          <button type="submit" className="primary">{asking ? "Submit anyway" : "Submit answers"}</button>
+          {asking && <p className="tip" role="alert">You haven't finished answering. You can't change your answer after you check it.</p>}
+          <button type="submit" className="primary">{asking ? "Check it anyway" : "Check my answer"}</button>
         </form>
-        <FlagForm update={update} exercise={exercise} part={partName} />
+        <FlagForm update={update} item={item} />
       </Split>
     </Page>
   );
 }
 
-const Split = ({ part, children }: { part: Part; children: ReactNode }) => (
+const Split = ({ item, note, children }: { item: Item; note?: string; children: ReactNode }) => (
   <div className="split">
-    <div className="reading">{part.intro && <p className="intro">{part.intro}</p>}<CodePanel part={part} /></div>
+    <div className="reading">
+      {note && <p className="tip">{note}</p>}
+      {item.intro && <p className="intro"><Prose>{item.intro}</Prose></p>}
+      <CodePanel item={item} />
+    </div>
     <div className="answers">{children}</div>
   </div>
 );
 
-function Review({ progress, update, attempt, exercise }: ScreenProps & { attempt: Attempt; exercise: Exercise }) {
+function Review({ progress, update, attempt, item }: ScreenProps & { attempt: Attempt; item: Item }) {
   const now = useNow();
-  const part = partOf(exercise, attempt.part);
-  const rated = isRated(attempt, exercise);
+  const rated = isRated(attempt, item);
   const newest = progress.attempts.at(-1)?.id === attempt.id;
   const rate = (questionId: string, verdict: Verdict) => update((p) => ({
     ...p,
     attempts: p.attempts.map((a) => (a.id === attempt.id
       ? { ...a, ratings: { ...a.ratings, [questionId]: { verdict, by: "self", at: new Date().toISOString() } } } : a)),
   }));
-  const mistake = mistakes(progress, EXERCISES).find((m) => m.exercise.id === exercise.id);
-  const finished = rated && newest && attempt.part === "main" ? finishedRound(progress, EXERCISES, exercise) : undefined;
-  const nextDue = mistakes(progress, EXERCISES).find((m) => m.dueOn <= now);
-  const next = currentRound(progress, EXERCISES, exercise.level)?.next;
-  const left = part.questions.filter((q) => !attempt.ratings[q.id]).length;
+  const list = mistakes(progress);
+  const mistake = item.kind === "deeper" ? undefined : list.find((m) => m.snippet === item.snippet);
+  const isFollowUp = item.kind === "followUp" || item.part === "followUp";
+  const deeper = item.kind === "question" ? findItem(item.id, "deeper") : undefined;
+  const question = item.kind === "deeper" ? findItem(item.id, "main")! : item;
+  const finished = newest ? finishedRound(progress, question) : undefined;
+  const nextDue = list.find((m) => m.dueOn <= now);
+  const next = currentRound(progress, item.level)?.next;
+  const left = item.questions.filter((q) => !attempt.ratings[q.id]).length;
   return (
-    <Page title={exercise.title} eyebrow={eyebrow(exercise, attempt.part)} wide>
-      <Split part={part}>
-        <ol className="questions">{part.questions.map((q, i) => (
+    <Page title={item.title} eyebrow={eyebrow(item)} wide>
+      <Split item={item}>
+        <ol className="questions">{item.questions.map((q, i) => (
           <li key={q.id}>
-            <h2><span className="number">{i + 1}</span> {q.prompt}</h2>
+            <Prompt question={q} number={numberOf(item, i)} />
             {attempt.ratings[q.id] && <Badge verdict={attempt.ratings[q.id]!.verdict} />}
             <Feedback question={q} answer={attempt.answers[q.id] ?? emptyAnswer(q.answer)} rating={attempt.ratings[q.id]} onRate={(v) => rate(q.id, v)} />
           </li>
         ))}</ol>
-        {attempt.part === "main" && exercise.picture && <section><h2>Picture it</h2><pre className="picture" tabIndex={0}>{exercise.picture.join("\n")}</pre></section>}
-        <section className="takeaway"><h2>Takeaway</h2><p>{exercise.takeaway}</p></section>
+        {item.picture && <section><h2>Picture it</h2><pre className="picture" tabIndex={0}>{item.picture.join("\n")}</pre></section>}
+        <section className="takeaway"><h2>Takeaway</h2><p>{item.takeaway}</p></section>
         <section className="after" aria-live="polite">
-          {!rated ? <p>Rate {count(left, "written answer")} to finish.</p> : (
+          {!rated ? <p>Rate {left === 1 ? "your answer" : `${left} written answers`} to finish.</p> : (
             <>
-              {newest && (mistake
+              {newest && (mistake && overall(attempt) !== "correct"
                 ? <p>This is on your Mistakes list. A follow-up with different code will be ready {mistake.dueOn <= now ? "now" : day.format(mistake.dueOn)}.</p>
-                : attempt.part === "followUp" ? <p>That clears it from your Mistakes list.</p> : <p>All correct.</p>)}
-              {finished ? <button type="button" className="primary" onClick={() => go(`/round/${exercise.level}/${finished.number}`)}>See how the round went</button>
-                : attempt.part === "followUp" && nextDue ? <button type="button" className="primary" onClick={() => go(doPath(nextDue.exercise, "followUp"))}>Next follow-up</button>
-                : next ? <button type="button" className="primary" onClick={() => go(doPath(next, "main"))}>Next exercise</button>
+                : isFollowUp && <p>That clears it from your Mistakes list.</p>)}
+              {finished ? <button type="button" className="primary" onClick={() => go(`/round/${item.level}/${finished}`)}>See how the round went</button>
+                : isFollowUp && nextDue ? <button type="button" className="primary" onClick={() => go(doPath(nextDue.followUp))}>Next follow-up</button>
+                : next ? <button type="button" className="primary" onClick={() => go(doPath(next))}>Next question</button>
                 : <button type="button" className="primary" onClick={() => go("/")}>Back to start</button>}
+              {deeper && !latest(progress, deeper) && <button type="button" onClick={() => go(doPath(deeper))}>Go deeper with this code</button>}
             </>
           )}
-          <CopyButton label="Copy for chat" text={() => chatText(exercise, attempt)} />
+          <CopyButton label="Copy for chat" text={() => chatText(item, attempt)} />
         </section>
-        <FlagForm update={update} exercise={exercise} part={attempt.part} />
+        <FlagForm update={update} item={item} />
       </Split>
     </Page>
   );
@@ -263,14 +281,14 @@ function CopyButton({ label, text }: { label: string; text: () => string }) {
   );
 }
 
-function FlagForm({ update, exercise, part }: { update: Update; exercise: Exercise; part: PartName }) {
+function FlagForm({ update, item }: { update: Update; item: Item }) {
   const [note, setNote] = useState<string | null>(null);
   const [saved, setSaved] = useState(false);
   if (note === null) {
     return <p className="flag"><button type="button" className="quiet" onClick={() => { setNote(""); setSaved(false); }}>Flag a problem</button>{saved && <span role="status"> Saved to Flagged problems.</span>}</p>;
   }
   const keep = () => {
-    update((p) => ({ ...p, flags: [...p.flags, { id: crypto.randomUUID(), exerciseId: exercise.id, part, note: note.trim(), at: new Date().toISOString() }] }));
+    update((p) => ({ ...p, flags: [...p.flags, { id: crypto.randomUUID(), exerciseId: item.id, part: item.part, note: note.trim(), at: new Date().toISOString() }] }));
     setNote(null);
     setSaved(true);
   };
@@ -283,23 +301,24 @@ function FlagForm({ update, exercise, part }: { update: Update; exercise: Exerci
 }
 
 function RoundSummary({ progress, update, level, number }: ScreenProps & { level: number; number: number }) {
-  const exercises = rounds(EXERCISES, level)[number - 1];
-  if (!exercises) return <Page title="Round not found"><p>Go back to the start to continue.</p></Page>;
-  const results = exercises.map((exercise) => ({ exercise, attempt: latestMain(progress, exercise.id) }));
-  const right = results.filter((r) => r.attempt && isRated(r.attempt, r.exercise) && overall(r.attempt) === "correct").length;
-  const ready = right * 4 >= exercises.length * 3;
+  const items = rounds(level)[number - 1];
+  if (!items) return <Page title="Round not found"><p>Go back to the start to continue.</p></Page>;
+  const results = items.map((item) => ({ item, attempt: latest(progress, item) }));
+  const right = results.filter((r) => r.attempt && isRated(r.attempt, r.item) && overall(r.attempt) === "correct").length;
+  const ready = right * 4 >= items.length * 3;
+  const more = rounds(level).length > number;
   const higher = LEVELS.find((l) => l > level);
   const moveTo = (l: number) => { update((p) => ({ ...p, level: l })); go("/"); };
   return (
-    <Page title={`${right} of ${exercises.length} fully correct`} eyebrow={`Level ${level}, round ${number}`}>
-      <ol className="round">{results.map(({ exercise, attempt }) => (
-        <li key={exercise.id}>
-          {attempt ? <a href={`#/review/${attempt.id}`}>{TYPES[exercise.type]}</a> : <span>{TYPES[exercise.type]}</span>}
-          {attempt && isRated(attempt, exercise) ? <Badge verdict={overall(attempt)} /> : <span className="state">Not finished</span>}
+    <Page title={`${right} of ${items.length} correct`} eyebrow={`Level ${level}, round ${number}`}>
+      <ol className="round">{results.map(({ item, attempt }) => (
+        <li key={item.id}>
+          {attempt ? <a href={`#/review/${attempt.id}`}>{TYPES[item.type]}</a> : <span>{TYPES[item.type]}</span>}
+          {attempt && isRated(attempt, item) ? <Badge verdict={overall(attempt)} /> : <span className="state">Not finished</span>}
         </li>
       ))}</ol>
       {higher === undefined
-        ? <p>There are no exercises above level {level} yet. Follow-ups for anything you missed come back from the next day.</p>
+        ? <p>{more ? "The next round asks different questions, some about changed versions of this code." : `There is nothing above level ${level} yet.`} Follow-ups for anything you missed come back from the next day.</p>
         : <><p>{ready ? `You look ready for level ${higher}.` : `Consider staying at level ${level} until your follow-ups are clear.`}</p>
           <p className="actions">
             <button type="button" className={ready ? "primary" : undefined} onClick={() => moveTo(higher)}>Move up to level {higher}</button>
@@ -312,14 +331,14 @@ function RoundSummary({ progress, update, level, number }: ScreenProps & { level
 
 function Mistakes({ progress }: ScreenProps) {
   const now = useNow();
-  const list = mistakes(progress, EXERCISES);
+  const list = mistakes(progress);
   return (
     <Page title="Mistakes">
-      {list.length === 0 ? <p>Nothing here. Exercises you don't get fully right will appear with a follow-up for the next day.</p> : (
-        <ul className="list">{list.map(({ exercise, dueOn }) => (
-          <li key={exercise.id}>
-            <div><strong>{exercise.title}</strong><span>{eyebrow(exercise, "main")}</span></div>
-            {dueOn <= now ? <button type="button" onClick={() => go(doPath(exercise, "followUp"))}>Try follow-up</button> : <span className="state">Ready {day.format(dueOn)}</span>}
+      {list.length === 0 ? <p>Nothing here. When you miss a question, a follow-up on different code appears here for the next day.</p> : (
+        <ul className="list">{list.map(({ snippet, followUp, dueOn }) => (
+          <li key={snippet}>
+            <div><strong>{findSnippet(snippet)!.title}</strong><span>Level {followUp.level}</span></div>
+            {dueOn <= now ? <button type="button" onClick={() => go(doPath(followUp))}>Try follow-up</button> : <span className="state">Ready {day.format(dueOn)}</span>}
           </li>
         ))}</ul>
       )}
@@ -330,13 +349,13 @@ function Mistakes({ progress }: ScreenProps) {
 function Past({ progress }: ScreenProps) {
   return (
     <Page title="Past answers">
-      {progress.attempts.length === 0 ? <p>Answers you submit are kept here with their feedback.</p> : (
+      {progress.attempts.length === 0 ? <p>Your answers are kept here with their feedback.</p> : (
         <ul className="list">{progress.attempts.toReversed().map((a) => {
-          const exercise = findExercise(a.exerciseId);
-          return exercise && (
+          const item = itemOf(a);
+          return item && (
             <li key={a.id}>
-              <div><a href={`#/review/${a.id}`}>{exercise.title}</a><span>{eyebrow(exercise, a.part)}, {day.format(new Date(a.submittedAt))}</span></div>
-              {isRated(a, exercise) ? <Badge verdict={overall(a)} /> : <span className="state">Needs rating</span>}
+              <div><a href={`#/review/${a.id}`}>{item.title}</a><span>{eyebrow(item)}, {day.format(new Date(a.submittedAt))}</span></div>
+              {isRated(a, item) ? <Badge verdict={overall(a)} /> : <span className="state">Needs rating</span>}
             </li>
           );
         })}</ul>
@@ -348,12 +367,12 @@ function Past({ progress }: ScreenProps) {
 function Flags({ progress, update }: ScreenProps) {
   return (
     <Page title="Flagged problems">
-      {progress.flags.length === 0 ? <p>Tap “Flag a problem” on any exercise to note something confusing or wrong.</p> : (
+      {progress.flags.length === 0 ? <p>Tap “Flag a problem” on any question to note something confusing or wrong.</p> : (
         <>
           <p>Copy these and paste them into your Claude project to have them fixed.</p>
           <ul className="list">{progress.flags.map((f) => (
             <li key={f.id}>
-              <div><strong>{findExercise(f.exerciseId)?.title ?? f.exerciseId}{f.part === "followUp" && ", follow-up"}</strong><span>{f.note || "No note"}</span></div>
+              <div><strong>{findItem(f.exerciseId, f.part)?.title ?? f.exerciseId}</strong><span>{f.note || "No note"}</span></div>
               <button type="button" className="quiet" onClick={() => update((p) => ({ ...p, flags: p.flags.filter((x) => x.id !== f.id) }))}>Remove</button>
             </li>
           ))}</ul>

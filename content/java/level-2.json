@@ -1,1697 +1,1720 @@
 {
-  "format": "draft-5",
-  "packId": "java.level-2",
-  "title": "Java, level 2",
-  "language": "java",
-  "exercises": [
+ "format": "draft-6",
+ "packId": "java.level-2",
+ "title": "Java, level 2",
+ "language": "java",
+ "snippets": [
+  {
+   "id": "account-update",
+   "status": "draft",
+   "level": 2,
+   "title": "What the caller can see",
+   "topics": [
+    "1.13",
+    "4.3"
+   ],
+   "trap": "A method can change an array it is given, but reassigning a parameter never changes the caller's variable.",
+   "code": [
+    "public static void update(int[] nums, int n)",
+    "{",
+    "    nums[0] += n;",
+    "    n = 0;",
+    "    nums = new int[]{50, 60};",
+    "}"
+   ],
+   "usage": [
+    "int[] mine = {20, 30};",
+    "int extra = 10;",
+    "update(mine, extra);"
+   ],
+   "takeaway": "For each statement, ask whether it changes the array itself or makes a variable refer to something else.",
+   "questions": [
     {
-      "id": "branch-order",
-      "status": "draft",
-      "type": "output-prediction",
-      "level": 2,
-      "title": "A loop with three branches",
-      "topics": [
-        "2.4",
-        "2.7"
-      ],
-      "trap": "In an if / else if chain, only the first true condition runs, so the order of the tests matters.",
-      "code": [
-        "int a = 10;",
-        "int b = 3;",
-        "",
-        "while (a > b)",
-        "{",
-        "    if (a % 3 == 0)",
-        "    {",
-        "        a -= 2;     // branch 1",
-        "    }",
-        "    else if (a % 2 == 0)",
-        "    {",
-        "        a--;        // branch 2",
-        "        b++;",
-        "    }",
-        "    else",
-        "    {",
-        "        a -= 3;     // branch 3",
-        "    }",
-        "}",
-        "",
-        "System.out.println(a + \" \" + b);"
-      ],
-      "questions": [
+     "id": "array",
+     "type": "references",
+     "prompt": "What is the value of `mine[0]` after this code runs?",
+     "input": "mine[0]",
+     "answer": {
+      "kind": "value",
+      "expected": "30",
+      "commonWrong": [
+       {
+        "text": "50",
+        "why": "The last line of `update` makes `nums` refer to a new array. `mine` still refers to the original one."
+       },
+       {
+        "text": "20",
+        "why": "`nums` and `mine` refer to the same array at first, so `nums[0] += n` changes the array that `mine` refers to."
+       }
+      ]
+     },
+     "explanation": "`nums` starts as a copy of the reference in `mine`, so both refer to the same array. The first line changes that array from 20 to 30. Later, `nums` is given a new array, but `mine` is not.",
+     "picture": [
+      "After nums[0] += n",
+      "",
+      "mine --+",
+      "       +--> {30, 30}",
+      "nums --+",
+      "",
+      "After nums = new int[]{50, 60}",
+      "",
+      "mine -----> {30, 30}",
+      "nums -----> {50, 60}"
+     ],
+     "deeper": {
+      "prompt": "Suppose the line `nums[0] = 7;` were added at the very end of `update`. What would `mine[0]` be after this code runs?",
+      "input": "mine[0]",
+      "answer": {
+       "kind": "value",
+       "expected": "30",
+       "commonWrong": [
         {
-          "id": "output",
-          "prompt": "Predict the exact output.",
-          "answer": {
-            "kind": "output",
-            "expected": "4 4",
-            "commonWrong": [
-              {
-                "text": "7 4",
-                "why": "The loop doesn't stop there. 7 > 4 is still true, so the body runs once more."
-              },
-              {
-                "text": "4 3",
-                "why": "b also changes. Branch 2 runs once and adds 1 to b."
-              }
-            ]
-          },
-          "explanation": "a goes 10, 9, 7, 4 while b goes 3, 4, 4, 4. The loop stops when 4 > 4 is false."
-        },
-        {
-          "id": "branches",
-          "prompt": "List the branches that run, in order, separated by spaces. For example: 3 1 2",
-          "answer": {
-            "kind": "output",
-            "expected": "2 1 3",
-            "commonWrong": [
-              {
-                "text": "2 3 3",
-                "why": "9 is odd, but the first test asks whether it is a multiple of 3. It is, so branch 1 runs."
-              }
-            ]
-          },
-          "explanation": "10 is even and not a multiple of 3, so branch 2 runs. 9 is a multiple of 3, so branch 1 runs. 7 is neither, so branch 3 runs.",
-          "check": {
-            "replace": [
-              [
-                "a -= 2;     // branch 1",
-                "a -= 2; System.out.print(\"1 \");"
-              ],
-              [
-                "a--;        // branch 2",
-                "a--; System.out.print(\"2 \");"
-              ],
-              [
-                "a -= 3;     // branch 3",
-                "a -= 3; System.out.print(\"3\");"
-              ],
-              [
-                "System.out.println(a + \" \" + b);",
-                ""
-              ]
-            ]
-          }
-        },
-        {
-          "id": "order",
-          "prompt": "If a were 6, which branch would run? Explain what would change if the two conditions swapped places.",
-          "answer": {
-            "kind": "explain",
-            "model": "Branch 1 would run, because 6 % 3 == 0 is tested first and the rest of the chain is then skipped. With the conditions swapped, 6 % 2 == 0 would be tested first, so the other body would run instead.",
-            "lookFor": [
-              "Did you say branch 1 runs?",
-              "Did you say the rest of the chain is skipped after a true condition?",
-              "Did you say the swapped version would run the other body?"
-            ],
-            "slips": [
-              {
-                "says": "Branches 1 and 2 both run, because 6 is divisible by both.",
-                "why": "else if is tested only when the condition before it was false. At most one branch in the chain runs."
-              },
-              {
-                "says": "Swapping makes no difference.",
-                "why": "It makes no difference for 9 or 10, but it does for multiples of 6, where both conditions are true."
-              }
-            ]
-          }
+         "text": "7",
+         "why": "By then `nums` refers to the new array, so the 7 goes there. The caller never sees that array."
         }
-      ],
-      "picture": [
-        "a    b    first true condition    branch",
-        "10   3    a % 2 == 0              2",
-        "9    4    a % 3 == 0              1",
-        "7    4    neither                 3",
-        "4    4    loop ends"
-      ],
-      "takeaway": "In an if / else if chain, ask which condition is true first, not which conditions are true.",
-      "followUp": {
-        "code": [
-          "int total = 0;",
-          "",
-          "for (int i = 1; i <= 6; i++)",
-          "{",
-          "    if (i % 3 == 0)",
-          "    {",
-          "        total -= i;",
-          "    }",
-          "    else if (i % 2 == 0)",
-          "    {",
-          "        total += i;",
-          "    }",
-          "}",
-          "",
-          "System.out.println(total);"
-        ],
-        "questions": [
-          {
-            "id": "output",
-            "prompt": "Predict the exact output.",
-            "answer": {
-              "kind": "output",
-              "expected": "-3",
-              "commonWrong": [
-                {
-                  "text": "9",
-                  "why": "6 is a multiple of 3, so the first branch subtracts it. The else if is never tested for 6."
-                },
-                {
-                  "text": "3",
-                  "why": "This stops before i is 6. The condition is i <= 6, so the last pass subtracts 6."
-                }
-              ]
-            },
-            "explanation": "The changes are +2, -3, +4 and -6. Together they make -3."
-          },
-          {
-            "id": "skipped",
-            "prompt": "For which values of i does total stay the same, and why?",
-            "answer": {
-              "kind": "explain",
-              "model": "1 and 5. Neither is a multiple of 3 or of 2, and there is no else branch to run.",
-              "lookFor": [
-                "Did you list both 1 and 5?",
-                "Did you mention that there is no else?"
-              ],
-              "slips": [
-                {
-                  "says": "6, because adding and subtracting it cancel out.",
-                  "why": "Only the first true branch runs, so 6 is subtracted and never added."
-                }
-              ]
-            }
-          }
-        ],
-        "proofs": [
-          {
-            "claim": "Adding 6 instead of subtracting it would give 9.",
-            "replace": [
-              [
-                "i % 3 == 0",
-                "i == 3"
-              ]
-            ],
-            "expected": "9"
-          }
+       ]
+      },
+      "explanation": "The added line runs after `nums` was given a new array. It changes 50 to 7 in that new array and leaves `mine` alone.",
+      "check": {
+       "replace": [
+        [
+         "    nums = new int[]{50, 60};",
+         "    nums = new int[]{50, 60};\n    nums[0] = 7;"
         ]
+       ]
       }
+     }
     },
     {
-      "id": "new-highs",
-      "status": "draft",
-      "type": "code-tracing",
-      "level": 2,
-      "title": "Watching the highest temperature",
-      "topics": [
-        "4.4",
-        "4.5"
-      ],
-      "trap": "An iteration that changes nothing is still an iteration.",
-      "code": [
-        "int[] temps = {5, 3, 8, 8, 2, 9};",
-        "int high = temps[0];",
-        "int changes = 0;",
-        "",
-        "for (int i = 1; i < temps.length; i++)",
-        "{",
-        "    if (temps[i] > high)",
-        "    {",
-        "        high = temps[i];",
-        "        changes++;",
-        "    }",
-        "    // checkpoint",
-        "}"
-      ],
-      "questions": [
+     "id": "number",
+     "type": "code-tracing",
+     "change": [
+      [
+       "    n = 0;",
+       "    n = nums[0];"
+      ]
+     ],
+     "prompt": "What is the value of `extra` after this code runs?",
+     "input": "extra",
+     "answer": {
+      "kind": "value",
+      "expected": "10",
+      "commonWrong": [
+       {
+        "text": "30",
+        "why": "`n` becomes 30, but `n` is a separate variable. It received a copy of the value in `extra`."
+       },
+       {
+        "text": "0",
+        "why": "Nothing here sets a variable to 0. Look again at the line that assigns to `n`."
+       }
+      ]
+     },
+     "explanation": "Calling `update` copies the value 10 from `extra` into `n`. Assigning to `n` later changes only that copy.",
+     "deeper": {
+      "prompt": "`nums[0] += n` changes something the caller can see, but `n = nums[0]` doesn't. Why?",
+      "answer": {
+       "kind": "explain",
+       "model": "`nums[0]` is an element of the caller's own array, because `nums` holds a copy of the reference to it. `n` is a local variable holding a copy of a number, so assigning to it affects nothing outside the method.",
+       "lookFor": [
+        "Did you say `nums` leads to the caller's own array?",
+        "Did you say `n` is only a copy of the value?"
+       ],
+       "slips": [
         {
-          "id": "trace",
-          "prompt": "Add one row each time the code reaches the checkpoint.",
-          "answer": {
-            "kind": "trace",
-            "columns": [
-              "i",
-              "high",
-              "changes"
-            ],
-            "rows": [
-              [
-                "1",
-                "5",
-                "0"
-              ],
-              [
-                "2",
-                "8",
-                "1"
-              ],
-              [
-                "3",
-                "8",
-                "1"
-              ],
-              [
-                "4",
-                "8",
-                "1"
-              ],
-              [
-                "5",
-                "9",
-                "2"
-              ]
-            ],
-            "commonWrong": [
-              {
-                "rows": [
-                  [
-                    "2",
-                    "8",
-                    "1"
-                  ],
-                  [
-                    "5",
-                    "9",
-                    "2"
-                  ]
-                ],
-                "why": "You listed only the iterations that changed something. The checkpoint is outside the if, so the code reaches it all five times."
-              },
-              {
-                "rows": [
-                  [
-                    "1",
-                    "5",
-                    "0"
-                  ],
-                  [
-                    "2",
-                    "8",
-                    "1"
-                  ],
-                  [
-                    "3",
-                    "8",
-                    "2"
-                  ],
-                  [
-                    "4",
-                    "8",
-                    "2"
-                  ],
-                  [
-                    "5",
-                    "9",
-                    "3"
-                  ]
-                ],
-                "why": "The second 8 is equal to high, not greater. The condition uses >, so nothing changes at i = 3."
-              }
-            ]
-          },
-          "explanation": "The loop runs five times, for i from 1 to 5. Only 8 (the first one) and 9 are greater than the highest value so far."
-        },
-        {
-          "id": "purpose",
-          "prompt": "In one sentence, say what high and changes hold when the loop ends.",
-          "answer": {
-            "kind": "explain",
-            "model": "high holds the largest temperature, and changes holds the number of times a later temperature beat every one before it.",
-            "lookFor": [
-              "Did you explain both variables?",
-              "Did you say changes counts new highs, not the highs themselves?",
-              "Did you describe the meaning, not the steps?"
-            ],
-            "slips": [
-              {
-                "says": "changes counts how often the temperature rises.",
-                "why": "From 3 to 8 and from 2 to 9 are rises, but a rise counts only if it beats every earlier value. In {5, 1, 2}, the rise from 1 to 2 doesn't count."
-              },
-              {
-                "says": "changes counts all the highs, including the first.",
-                "why": "The first value is the starting point. It is never counted as a change."
-              }
-            ]
-          }
-        },
-        {
-          "id": "equal",
-          "prompt": "Suppose > were changed to >=. What would the final values be? Write high, a space, then changes.",
-          "answer": {
-            "kind": "output",
-            "expected": "9 3",
-            "commonWrong": [
-              {
-                "text": "9 2",
-                "why": "The second 8 is equal to high, so >= counts it too."
-              }
-            ]
-          },
-          "explanation": "The second 8 would now count as a change. high would be set to the same value, so its final value would not differ.",
-          "check": {
-            "replace": [
-              [
-                "temps[i] > high",
-                "temps[i] >= high"
-              ]
-            ],
-            "run": "System.out.print(high + \" \" + changes);"
-          }
+         "says": "Arrays are passed by reference and ints by value.",
+         "why": "Java copies both. For an array, what gets copied is the reference, which still leads to the same array."
         }
-      ],
-      "takeaway": "Give every iteration a row, even when nothing changes. The unchanged rows show what the condition filters out.",
-      "proofs": [
-        {
-          "claim": "In {5, 1, 2} the rise from 1 to 2 doesn't count.",
-          "replace": [
-            [
-              "{5, 3, 8, 8, 2, 9}",
-              "{5, 1, 2}"
-            ]
-          ],
-          "run": "System.out.print(changes);",
-          "expected": "0"
-        }
-      ],
-      "followUp": {
-        "code": [
-          "int n = 5283;",
-          "int count = 0;",
-          "",
-          "while (n > 0)",
-          "{",
-          "    if (n % 10 > 4)",
-          "    {",
-          "        count++;",
-          "    }",
-          "    n = n / 10;",
-          "    // checkpoint",
-          "}"
-        ],
-        "questions": [
-          {
-            "id": "trace",
-            "prompt": "Add one row each time the code reaches the checkpoint.",
-            "answer": {
-              "kind": "trace",
-              "columns": [
-                "n",
-                "count"
-              ],
-              "rows": [
-                [
-                  "528",
-                  "0"
-                ],
-                [
-                  "52",
-                  "1"
-                ],
-                [
-                  "5",
-                  "1"
-                ],
-                [
-                  "0",
-                  "2"
-                ]
-              ],
-              "commonWrong": [
-                {
-                  "rows": [
-                    [
-                      "52",
-                      "1"
-                    ],
-                    [
-                      "0",
-                      "2"
-                    ]
-                  ],
-                  "why": "You listed only the passes that changed count. n changes on every pass, and the checkpoint is reached every time."
-                }
-              ]
-            },
-            "explanation": "Each pass tests the last digit and then removes it. The digits are tested in the order 3, 8, 2, 5."
-          },
-          {
-            "id": "purpose",
-            "prompt": "Summarize what the algorithm finds, in one sentence.",
-            "answer": {
-              "kind": "explain",
-              "model": "It counts the digits of n that are greater than 4.",
-              "lookFor": [
-                "Did you say it counts digits, not adds them?",
-                "Did you include the condition, greater than 4?"
-              ],
-              "slips": [
-                {
-                  "says": "It counts the digits in n.",
-                  "why": "That leaves out the condition. 5283 has four digits, but count ends at 2."
-                }
-              ]
-            }
-          }
-        ]
+       ]
       }
+     }
     },
     {
-      "id": "account-update",
-      "status": "draft",
-      "type": "references",
-      "level": 2,
-      "title": "What the caller can see",
-      "topics": [
-        "1.13",
-        "3.6"
+     "id": "misread",
+     "type": "logical-error",
+     "prompt": "A student says `mine` is `{50, 60}` after this code runs. What did the student misunderstand?",
+     "answer": {
+      "kind": "explain",
+      "model": "The student thinks that assigning a new array to `nums` also changes `mine`. They are two separate variables, so `mine` still refers to the original array.",
+      "lookFor": [
+       "Did you say `nums` and `mine` are separate variables?",
+       "Did you say `mine` still refers to the original array?"
       ],
-      "trap": "A method can change an object it is given, but reassigning a parameter never changes the caller's variable.",
-      "code": [
-        "public class Account",
-        "{",
-        "    private int balance;",
-        "",
-        "    public Account(int startingBalance)",
-        "    {",
-        "        balance = startingBalance;",
-        "    }",
-        "",
-        "    public void deposit(int amount)",
-        "    {",
-        "        balance += amount;",
-        "    }",
-        "",
-        "    public int getBalance()",
-        "    {",
-        "        return balance;",
-        "    }",
-        "}",
-        "",
-        "public static void update(Account acct, int bonus)",
-        "{",
-        "    acct.deposit(bonus);",
-        "    bonus = 0;",
-        "    acct = new Account(100);",
-        "    acct.deposit(bonus + 5);",
-        "}"
-      ],
-      "usage": [
-        "Account mine = new Account(20);",
-        "int extra = 10;",
-        "update(mine, extra);",
-        "System.out.println(mine.getBalance() + \" \" + extra);"
-      ],
-      "questions": [
+      "slips": [
+       {
+        "says": "The student forgot that arrays can't be changed by a method.",
+        "why": "They can. The first line of `update` does change the array that `mine` refers to."
+       }
+      ]
+     },
+     "deeper": {
+      "prompt": "Suppose the first two lines inside `update` swapped places, so `n = 0;` came first. What would `mine[0]` be?",
+      "input": "mine[0]",
+      "answer": {
+       "kind": "value",
+       "expected": "20",
+       "commonWrong": [
         {
-          "id": "output",
-          "prompt": "Predict the exact output.",
-          "answer": {
-            "kind": "output",
-            "expected": "30 10",
-            "commonWrong": [
-              {
-                "text": "105 10",
-                "why": "acct is a separate variable. Making it refer to a new Account does not change what mine refers to."
-              },
-              {
-                "text": "105 0",
-                "why": "This treats both parameters as the caller's own variables. They are copies, so reassigning them has no effect outside."
-              },
-              {
-                "text": "30 0",
-                "why": "bonus is a copy of the value in extra. Setting bonus to 0 leaves extra alone."
-              },
-              {
-                "text": "20 10",
-                "why": "acct is a copy of a reference, not a copy of the object. The first deposit reaches the same object that mine refers to."
-              }
-            ]
-          },
-          "explanation": "acct starts as a copy of the reference in mine, so the first deposit changes that object from 20 to 30. bonus and acct are then reassigned, which affects only the method's own variables."
+         "text": "30",
+         "why": "`n` would already be 0 when it is added to `nums[0]`."
         },
         {
-          "id": "objects",
-          "prompt": "How many Account objects are created in total? Type a number.",
-          "answer": {
-            "kind": "output",
-            "expected": "2",
-            "commonWrong": [
-              {
-                "text": "1",
-                "why": "update also runs new Account(100)."
-              },
-              {
-                "text": "3",
-                "why": "Passing mine to the method does not create an object. Only new does."
-              }
-            ]
-          },
-          "explanation": "One is created in the client code and one inside update. Passing mine to the method copies a reference, not an object.",
-          "check": {
-            "replace": [
-              [
-                "private int balance;",
-                "private int balance;\n    public static int made = 0;"
-              ],
-              [
-                "balance = startingBalance;",
-                "balance = startingBalance;\n        made++;"
-              ],
-              [
-                "System.out.println(mine.getBalance() + \" \" + extra);",
-                "System.out.println(Account.made);"
-              ]
-            ]
-          }
-        },
-        {
-          "id": "persist",
-          "prompt": "Which statement inside update makes a change the caller can see? Explain why the others don't.",
-          "answer": {
-            "kind": "explain",
-            "model": "Only acct.deposit(bonus). At that point acct refers to the same object as mine, so the object itself changes. bonus = 0 and acct = new Account(100) reassign local variables, and the second deposit goes to the new object, which the caller never sees.",
-            "lookFor": [
-              "Did you name only the first deposit?",
-              "Did you explain why the second deposit isn't visible?",
-              "Did you separate changing an object from reassigning a variable?"
-            ],
-            "slips": [
-              {
-                "says": "Both deposits are visible, because objects can be changed by methods.",
-                "why": "The second deposit happens after acct is reassigned, so it changes a different object."
-              },
-              {
-                "says": "The changes are lost because everything in a method disappears when it ends.",
-                "why": "The local variables disappear, but the object that mine refers to keeps its new balance."
-              }
-            ]
-          }
-        },
-        {
-          "id": "teach",
-          "prompt": "A student says, \"Java passes objects by reference.\" How would you use this code to correct that?",
-          "answer": {
-            "kind": "explain",
-            "model": "Java copies the value of the reference. If objects were passed by reference, acct = new Account(100) would also change mine, and the output would start with 105. It starts with 30, so acct must be a separate variable.",
-            "lookFor": [
-              "Did you say the reference itself is copied?",
-              "Did you point to the reassignment of acct as the evidence?"
-            ],
-            "slips": [
-              {
-                "says": "The deposit proves that objects are passed by reference.",
-                "why": "A copied reference explains the deposit too. Only the reassignment tells the two ideas apart."
-              }
-            ]
-          }
+         "text": "50",
+         "why": "The new array still reaches only `nums`, not `mine`."
         }
-      ],
-      "picture": [
-        "After acct.deposit(bonus)",
-        "",
-        "mine --+",
-        "       +--> Account, balance 30",
-        "acct --+",
-        "",
-        "After acct = new Account(100) and the second deposit",
-        "",
-        "mine -----> Account, balance 30",
-        "acct -----> Account, balance 105"
-      ],
-      "takeaway": "For each statement, ask whether it changes an object or makes a variable refer to something else.",
-      "followUp": {
-        "code": [
-          "public class Account",
-          "{",
-          "    private int balance;",
-          "",
-          "    public Account(int startingBalance)",
-          "    {",
-          "        balance = startingBalance;",
-          "    }",
-          "",
-          "    public void deposit(int amount)",
-          "    {",
-          "        balance += amount;",
-          "    }",
-          "",
-          "    public int getBalance()",
-          "    {",
-          "        return balance;",
-          "    }",
-          "}",
-          "",
-          "public static void swap(Account a, Account b)",
-          "{",
-          "    Account temp = a;",
-          "    a = b;",
-          "    b = temp;",
-          "    a.deposit(5);",
-          "}"
-        ],
-        "usage": [
-          "Account one = new Account(1);",
-          "Account two = new Account(2);",
-          "swap(one, two);",
-          "System.out.println(one.getBalance() + \" \" + two.getBalance());"
-        ],
-        "questions": [
-          {
-            "id": "output",
-            "prompt": "Predict the exact output.",
-            "answer": {
-              "kind": "output",
-              "expected": "1 7",
-              "commonWrong": [
-                {
-                  "text": "7 1",
-                  "why": "This treats the swap as changing one and two. It changes only the local variables a and b."
-                },
-                {
-                  "text": "6 2",
-                  "why": "By the time of the deposit, a refers to the second account, not the first."
-                }
-              ]
-            },
-            "explanation": "Inside swap, a ends up referring to the second account, so the deposit changes that one. one and two still refer to their original accounts."
-          },
-          {
-            "id": "why",
-            "prompt": "Did swap do what its name promises? Explain.",
-            "answer": {
-              "kind": "explain",
-              "model": "No. It swapped only its own copies of the references. The caller's variables one and two still refer to the same objects as before.",
-              "lookFor": [
-                "Did you say no?",
-                "Did you say a and b are copies of the references?"
-              ],
-              "slips": [
-                {
-                  "says": "Yes, because a and b refer to swapped objects at the end.",
-                  "why": "They do, but a and b disappear when the method ends. one and two were never reassigned."
-                }
-              ]
-            }
-          }
+       ]
+      },
+      "explanation": "`n` would be 0 before the addition, so `nums[0]` would stay 20.",
+      "check": {
+       "replace": [
+        [
+         "    nums[0] += n;\n    n = 0;",
+         "    n = 0;\n    nums[0] += n;"
         ]
+       ]
       }
-    },
-    {
-      "id": "shared-pairs",
-      "status": "draft",
-      "type": "algorithm-recognition",
-      "level": 2,
-      "title": "Two arrays, two loops",
-      "topics": [
-        "2.11",
-        "4.5"
-      ],
-      "trap": "A nested loop compares each element with every element of the other array, not only the one at the same index.",
-      "code": [
-        "public static int mystery(int[] a, int[] b)",
-        "{",
-        "    int result = 0;",
-        "",
-        "    for (int i = 0; i < a.length; i++)",
-        "    {",
-        "        for (int j = 0; j < b.length; j++)",
-        "        {",
-        "            if (a[i] == b[j])",
-        "            {",
-        "                result++;",
-        "            }",
-        "        }",
-        "    }",
-        "",
-        "    return result;",
-        "}"
-      ],
-      "questions": [
-        {
-          "id": "purpose",
-          "prompt": "Describe what the method returns in one sentence, as if writing its documentation.",
-          "answer": {
-            "kind": "explain",
-            "model": "Returns the number of pairs, made of one element from a and one from b, whose values are equal.",
-            "lookFor": [
-              "Did you say it counts?",
-              "Did you make clear that equal values can be at different indexes?",
-              "Did your wording allow the same value to be counted more than once?"
-            ],
-            "slips": [
-              {
-                "says": "It counts the positions where the two arrays match.",
-                "why": "For {1, 2, 3} and {3, 1, 5}, no position matches, yet the method returns 2."
-              },
-              {
-                "says": "It counts how many different values the arrays share.",
-                "why": "For {4, 4} and {4, 4}, they share one value, yet the method returns 4."
-              }
-            ]
-          }
-        },
-        {
-          "id": "name",
-          "prompt": "Suggest a meaningful method name.",
-          "answer": {
-            "kind": "explain",
-            "model": "countEqualPairs",
-            "lookFor": [
-              "Does your name say it counts?",
-              "Does it suggest pairs or matches between two arrays?"
-            ],
-            "slips": [
-              {
-                "says": "A name that suggests yes or no, such as hasMatch.",
-                "why": "The method keeps counting after the first match and returns an int."
-              }
-            ]
-          }
-        },
-        {
-          "id": "values",
-          "prompt": "Determine the return value for each call.",
-          "answer": {
-            "kind": "cases",
-            "rows": [
-              {
-                "input": "mystery(new int[]{1, 2, 3}, new int[]{3, 1, 5})",
-                "expected": "2",
-                "why": "The 1s match and the 3s match, even though they are at different indexes."
-              },
-              {
-                "input": "mystery(new int[]{4, 4}, new int[]{4, 4})",
-                "expected": "4",
-                "why": "Each of the two 4s in a matches both 4s in b."
-              },
-              {
-                "input": "mystery(new int[]{1, 2}, new int[]{3, 4, 5})",
-                "expected": "0",
-                "why": "No values are equal. Arrays of different lengths are fine, because each loop uses its own array's length."
-              },
-              {
-                "input": "mystery(new int[]{}, new int[]{1})",
-                "expected": "0",
-                "why": "The outer loop never runs."
-              }
-            ]
-          }
-        },
-        {
-          "id": "restart",
-          "prompt": "Why does j have to start again at 0 for every value of i?",
-          "answer": {
-            "kind": "explain",
-            "model": "Each element of a must be compared with every element of b. If j did not restart, only the first element of a would be compared with all of b.",
-            "lookFor": [
-              "Did you say every element of a is compared with every element of b?",
-              "Did you say what would be missed without the restart?"
-            ],
-            "slips": [
-              {
-                "says": "So that i and j stay equal.",
-                "why": "They don't stay equal. For each i, j moves through every index of b."
-              }
-            ]
-          }
-        }
-      ],
-      "picture": [
-        "a = {1, 2, 3}    b = {3, 1, 5}",
-        "",
-        "i = 0 (1)   compared with 3, 1, 5   one match",
-        "i = 1 (2)   compared with 3, 1, 5   no match",
-        "i = 2 (3)   compared with 3, 1, 5   one match"
-      ],
-      "takeaway": "When a loop is inside another, ask how many times the inner body runs in total. Here it is a.length times b.length.",
-      "followUp": {
-        "code": [
-          "public static int mystery(int[] nums)",
-          "{",
-          "    int best = 0;",
-          "",
-          "    for (int i = 0; i < nums.length; i++)",
-          "    {",
-          "        int count = 0;",
-          "",
-          "        for (int j = 0; j < nums.length; j++)",
-          "        {",
-          "            if (nums[j] == nums[i])",
-          "            {",
-          "                count++;",
-          "            }",
-          "        }",
-          "",
-          "        if (count > best)",
-          "        {",
-          "            best = count;",
-          "        }",
-          "    }",
-          "",
-          "    return best;",
-          "}"
-        ],
-        "questions": [
-          {
-            "id": "values",
-            "prompt": "Determine the return value for each call.",
-            "answer": {
-              "kind": "cases",
-              "rows": [
-                {
-                  "input": "mystery(new int[]{3, 1, 3, 2, 3})",
-                  "expected": "3",
-                  "why": "3 appears three times. The matches don't need to be next to each other."
-                },
-                {
-                  "input": "mystery(new int[]{1, 2})",
-                  "expected": "1",
-                  "why": "Each value matches itself once."
-                },
-                {
-                  "input": "mystery(new int[]{})",
-                  "expected": "0",
-                  "why": "The outer loop never runs, so best stays 0."
-                }
-              ]
-            }
-          },
-          {
-            "id": "purpose",
-            "prompt": "Describe what the method returns in one sentence.",
-            "answer": {
-              "kind": "explain",
-              "model": "Returns the number of times the most common value appears in the array.",
-              "lookFor": [
-                "Did you say it returns how many times, not which value?",
-                "Did you avoid saying the values must be next to each other?"
-              ],
-              "slips": [
-                {
-                  "says": "It returns the length of the longest run of equal values.",
-                  "why": "For {3, 1, 3, 2, 3}, the longest run is 1, but the method returns 3."
-                },
-                {
-                  "says": "It returns the most common value.",
-                  "why": "It returns best, which is a count. For {7, 7}, it returns 2, not 7."
-                }
-              ]
-            }
-          }
-        ],
-        "proofs": [
-          {
-            "claim": "For {7, 7} it returns 2.",
-            "run": "System.out.print(mystery(new int[]{7, 7}));",
-            "expected": "2"
-          }
-        ]
-      }
-    },
-    {
-      "id": "filtered-average",
-      "status": "draft",
-      "type": "summarizing",
-      "level": 2,
-      "title": "A result with conditions",
-      "topics": [
-        "2.9",
-        "4.5"
-      ],
-      "trap": "A good summary says what the code achieves and includes every condition.",
-      "code": [
-        "public static double mystery(int[] nums)",
-        "{",
-        "    int sum = 0;",
-        "    int count = 0;",
-        "",
-        "    for (int num : nums)",
-        "    {",
-        "        if (num > 0)",
-        "        {",
-        "            sum += num;",
-        "            count++;",
-        "        }",
-        "    }",
-        "",
-        "    if (count == 0)",
-        "    {",
-        "        return 0.0;",
-        "    }",
-        "",
-        "    return (double) sum / count;",
-        "}"
-      ],
-      "questions": [
-        {
-          "id": "purpose",
-          "prompt": "Describe the method's purpose in one sentence suitable for its documentation.",
-          "answer": {
-            "kind": "explain",
-            "model": "Returns the average of the positive values in the array, or 0.0 if there are none.",
-            "lookFor": [
-              "Did you say average?",
-              "Did you say only positive values are used?",
-              "Did you say what happens when there are none?",
-              "Did you avoid describing the loop?"
-            ],
-            "slips": [
-              {
-                "says": "It returns the average of the array.",
-                "why": "For {4, -2, 5}, the average of all three is about 2.3, but the method returns 4.5."
-              },
-              {
-                "says": "It adds the positive numbers, counts them, then divides.",
-                "why": "That is accurate, but it tells how the code works. Documentation should say what the caller gets."
-              }
-            ]
-          }
-        },
-        {
-          "id": "name",
-          "prompt": "Suggest a meaningful method name.",
-          "answer": {
-            "kind": "explain",
-            "model": "averageOfPositives",
-            "lookFor": [
-              "Does your name say average?",
-              "Does it say positive?"
-            ],
-            "slips": [
-              {
-                "says": "getAverage",
-                "why": "It leaves out the condition, so a reader would expect every value to be included."
-              }
-            ]
-          }
-        },
-        {
-          "id": "values",
-          "prompt": "Determine the return value for each call.",
-          "answer": {
-            "kind": "cases",
-            "rows": [
-              {
-                "input": "mystery(new int[]{4, -2, 5})",
-                "expected": "4.5",
-                "why": "(4 + 5) / 2. The -2 affects neither the sum nor the count."
-              },
-              {
-                "input": "mystery(new int[]{0, 6})",
-                "expected": "6.0",
-                "why": "0 is not greater than 0, so it is not counted."
-              },
-              {
-                "input": "mystery(new int[]{-1, -3})",
-                "expected": "0.0",
-                "why": "Nothing is counted, so the method returns 0.0 before dividing."
-              },
-              {
-                "input": "mystery(new int[]{})",
-                "expected": "0.0",
-                "why": "The loop never runs, so count is 0."
-              }
-            ]
-          }
-        },
-        {
-          "id": "cast",
-          "prompt": "Suppose (double) were removed. What would mystery(new int[]{4, -2, 5}) return?",
-          "answer": {
-            "kind": "output",
-            "expected": "4.0",
-            "commonWrong": [
-              {
-                "text": "4.5",
-                "why": "sum and count are both int, so without the cast the division drops the fraction before the value becomes a double."
-              },
-              {
-                "text": "4",
-                "why": "The method returns a double, so the value is 4.0."
-              }
-            ]
-          },
-          "explanation": "9 / 2 is integer division, which gives 4. The return type then turns it into 4.0.",
-          "check": {
-            "replace": [
-              [
-                "(double) sum",
-                "sum"
-              ]
-            ],
-            "run": "System.out.print(mystery(new int[]{4, -2, 5}));"
-          }
-        }
-      ],
-      "takeaway": "After writing a summary, check it against every if in the code. Each one should show up in your sentence or be deliberately left out.",
-      "proofs": [
-        {
-          "claim": "The average of 4, -2 and 5 is about 2.3.",
-          "run": "System.out.print((4 - 2 + 5) / 3.0 > 2.3 && (4 - 2 + 5) / 3.0 < 2.4);",
-          "expected": "true"
-        }
-      ],
-      "followUp": {
-        "intro": "Precondition: words contains at least one string, and none of them is null.",
-        "code": [
-          "public static String mystery(String[] words)",
-          "{",
-          "    String result = words[0];",
-          "",
-          "    for (String word : words)",
-          "    {",
-          "        if (word.length() >= result.length())",
-          "        {",
-          "            result = word;",
-          "        }",
-          "    }",
-          "",
-          "    return result;",
-          "}"
-        ],
-        "questions": [
-          {
-            "id": "purpose",
-            "prompt": "Describe what the method returns in one sentence suitable for its documentation.",
-            "answer": {
-              "kind": "explain",
-              "model": "Returns the longest word in the array. If several are tied, it returns the last of them.",
-              "lookFor": [
-                "Did you say it returns the word, not its length?",
-                "Did you say which word wins a tie?"
-              ],
-              "slips": [
-                {
-                  "says": "It returns the first of the longest words.",
-                  "why": "The condition uses >=, so a later word of the same length replaces the earlier one."
-                },
-                {
-                  "says": "It returns the last word.",
-                  "why": "For {\"moon\", \"sun\"}, it returns \"moon\", which is the first word."
-                }
-              ]
-            }
-          },
-          {
-            "id": "values",
-            "prompt": "Determine the return value for each call.",
-            "answer": {
-              "kind": "cases",
-              "rows": [
-                {
-                  "input": "mystery(new String[]{\"sun\", \"moon\", \"star\"})",
-                  "expected": "star",
-                  "why": "\"moon\" and \"star\" both have 4 letters. The later one replaces the earlier one."
-                },
-                {
-                  "input": "mystery(new String[]{\"moon\", \"sun\"})",
-                  "expected": "moon",
-                  "why": "\"sun\" is shorter, so it never replaces \"moon\"."
-                }
-              ]
-            }
-          }
-        ]
-      }
-    },
-    {
-      "id": "zero-negatives",
-      "status": "draft",
-      "type": "logical-error",
-      "level": 2,
-      "title": "Clearing negative values",
-      "topics": [
-        "4.12",
-        "4.13"
-      ],
-      "trap": "The variable of an enhanced for loop is a copy, so assigning to it does not change the array.",
-      "intro": "This method is intended to replace every negative number in the grid with 0.",
-      "code": [
-        "public static void clearNegatives(int[][] grid)",
-        "{",
-        "    for (int[] row : grid)",
-        "    {",
-        "        for (int value : row)",
-        "        {",
-        "            if (value < 0)",
-        "            {",
-        "                value = 0;",
-        "            }",
-        "        }",
-        "    }",
-        "}"
-      ],
-      "questions": [
-        {
-          "id": "contents",
-          "prompt": "Determine the contents of each grid after it is passed to clearNegatives.",
-          "answer": {
-            "kind": "cases",
-            "rows": [
-              {
-                "input": "{{1, -2}, {-3, 4}}",
-                "expected": "{{1, -2}, {-3, 4}}",
-                "why": "value is a copy of each number. Setting the copy to 0 leaves the grid alone."
-              },
-              {
-                "input": "{{5, 6}}",
-                "expected": "{{5, 6}}",
-                "why": "There are no negative numbers, so nothing needed to change."
-              }
-            ]
-          },
-          "check": {
-            "run": "int[][] g = INPUT; clearNegatives(g); System.out.print(Arrays.deepToString(g).replace('[', '{').replace(']', '}'));"
-          }
-        },
-        {
-          "id": "error",
-          "prompt": "Identify the logical error and explain why it happens.",
-          "answer": {
-            "kind": "explain",
-            "model": "value is a local variable that receives a copy of each number. value = 0 changes only that copy, so the grid is never changed.",
-            "lookFor": [
-              "Did you say value is a copy?",
-              "Did you say the grid itself is unchanged?"
-            ],
-            "slips": [
-              {
-                "says": "The condition should be value <= 0.",
-                "why": "Zero is already zero. The condition is right, but the assignment changes the wrong thing."
-              },
-              {
-                "says": "The loops don't reach every element.",
-                "why": "They do. Every number is read, but none is written back."
-              }
-            ]
-          }
-        },
-        {
-          "id": "works",
-          "prompt": "For which grids does the method leave the correct contents anyway?",
-          "answer": {
-            "kind": "explain",
-            "model": "Any grid with no negative numbers.",
-            "lookFor": [
-              "Did you cover every such grid, not only one example?"
-            ],
-            "slips": [
-              {
-                "says": "Grids where all the numbers are positive.",
-                "why": "That is close, but zeros are fine too."
-              }
-            ]
-          }
-        },
-        {
-          "id": "row",
-          "prompt": "Suppose the line row[0] = 0; were added at the start of the outer loop body. Would that change the grid? Explain.",
-          "answer": {
-            "kind": "explain",
-            "model": "Yes. row is a copy of a reference to one of the grid's rows, so row[0] is an element of that same row.",
-            "lookFor": [
-              "Did you say yes?",
-              "Did you say row refers to the grid's own row?"
-            ],
-            "slips": [
-              {
-                "says": "No, because row is a copy, just like value.",
-                "why": "Both are copies, but row copies a reference. It leads to the real row, so changing an element through it changes the grid."
-              }
-            ]
-          }
-        }
-      ],
-      "picture": [
-        "grid --> row {1, -2}",
-        "              |   |",
-        "              |   +-- copied into value, which then becomes 0",
-        "              |",
-        "              +------ copied into value",
-        "",
-        "The -2 in the row never changes."
-      ],
-      "takeaway": "Ask what the loop variable holds. A copied number is separate, but a copied reference still leads to the original object.",
-      "proofs": [
-        {
-          "claim": "Adding row[0] = 0 changes the grid.",
-          "replace": [
-            [
-              "        for (int value : row)",
-              "        row[0] = 0;\n        for (int value : row)"
-            ]
-          ],
-          "run": "int[][] g = {{1, -2}, {-3, 4}}; clearNegatives(g); System.out.print(g[0][0] + \" \" + g[1][0]);",
-          "expected": "0 0"
-        }
-      ],
-      "followUp": {
-        "code": [
-          "String[] words = {\"cat\", \"dog\"};",
-          "",
-          "for (String word : words)",
-          "{",
-          "    word = word.substring(0, 1);",
-          "}",
-          "",
-          "for (int i = 0; i < words.length; i++)",
-          "{",
-          "    words[i] = words[i] + \"s\";",
-          "}",
-          "",
-          "System.out.println(words[0] + \" \" + words[1]);"
-        ],
-        "questions": [
-          {
-            "id": "output",
-            "prompt": "Predict the exact output.",
-            "answer": {
-              "kind": "output",
-              "expected": "cats dogs",
-              "commonWrong": [
-                {
-                  "text": "cs ds",
-                  "why": "This treats the first loop as changing the array. It reassigns only the variable word."
-                },
-                {
-                  "text": "cat dog",
-                  "why": "The second loop assigns to words[i], which does change the array."
-                }
-              ]
-            },
-            "explanation": "The first loop assigns to word, a local variable. The second assigns to words[i], so it changes the array."
-          },
-          {
-            "id": "why",
-            "prompt": "Explain the difference between what the two loops do.",
-            "answer": {
-              "kind": "explain",
-              "model": "The first loop makes the local variable word refer to a new string each time, so the array keeps its original strings. The second loop stores a new string in each array element.",
-              "lookFor": [
-                "Did you say word is a separate variable?",
-                "Did you say words[i] is the array element itself?"
-              ],
-              "slips": [
-                {
-                  "says": "The first loop fails because strings can't be changed.",
-                  "why": "Strings can't be changed, but that isn't the reason. The second loop works with strings too, because it assigns to the array element."
-                }
-              ]
-            }
-          }
-        ]
-      }
-    },
-    {
-      "id": "trim-ends",
-      "status": "draft",
-      "type": "edge-cases",
-      "level": 2,
-      "title": "Removing both ends of a string",
-      "topics": [
-        "1.15"
-      ],
-      "trap": "The end index of substring is not included, so the two indexes can be equal.",
-      "intro": "This method is intended to return str without its first and last characters.",
-      "code": [
-        "public static String trimEnds(String str)",
-        "{",
-        "    return str.substring(1, str.length() - 1);",
-        "}"
-      ],
-      "questions": [
-        {
-          "id": "values",
-          "prompt": "Determine the result of each call. If a call causes an error, mark it as an error.",
-          "answer": {
-            "kind": "cases",
-            "rows": [
-              {
-                "input": "trimEnds(\"hello\")",
-                "expected": "\"ell\"",
-                "why": "The substring runs from index 1 up to, but not including, index 4."
-              },
-              {
-                "input": "trimEnds(\"hi\")",
-                "expected": "\"\"",
-                "why": "This is substring(1, 1). The two indexes are equal, so the result is the empty string."
-              },
-              {
-                "input": "trimEnds(\"a\")",
-                "throws": "StringIndexOutOfBoundsException",
-                "why": "This is substring(1, 0). The start can't be greater than the end."
-              },
-              {
-                "input": "trimEnds(\"\")",
-                "throws": "StringIndexOutOfBoundsException",
-                "why": "This is substring(1, -1). The end is less than the start, and it is negative."
-              }
-            ]
-          },
-          "check": {
-            "run": "System.out.print(\"\\\"\" + INPUT + \"\\\"\");"
-          }
-        },
-        {
-          "id": "two",
-          "prompt": "For \"hi\", what two index values are passed to substring, and what does that mean for the result?",
-          "answer": {
-            "kind": "explain",
-            "model": "Both values are 1, so the call is substring(1, 1). The end index is not included, so no characters are taken. The result is the empty string, not an error.",
-            "lookFor": [
-              "Did you work out that both indexes are 1?",
-              "Did you say the end index is not included?"
-            ],
-            "slips": [
-              {
-                "says": "It should be an error, because index 1 is the last character.",
-                "why": "1 is a valid start, and an end equal to the start is allowed."
-              }
-            ]
-          }
-        },
-        {
-          "id": "precondition",
-          "prompt": "What is the least strict precondition that prevents an error?",
-          "answer": {
-            "kind": "explain",
-            "model": "str is not null and str.length() is at least 2.",
-            "lookFor": [
-              "Did you say at least 2?",
-              "Did you also rule out null?"
-            ],
-            "slips": [
-              {
-                "says": "The length must be at least 3.",
-                "why": "A two-character string works. It gives an empty string, not an error."
-              },
-              {
-                "says": "The string must not be empty.",
-                "why": "\"a\" is not empty, but it still causes an error."
-              }
-            ]
-          }
-        }
-      ],
-      "picture": [
-        "\"hello\"                    \"hi\"",
-        "",
-        "0   1   2   3   4   5      0   1   2",
-        "| h | e | l | l | o |      | h | i |",
-        "    ^           ^              ^",
-        "    start       end            start and end"
-      ],
-      "takeaway": "With substring, work out both index values for the shortest inputs. Equal indexes give an empty string, and a start greater than the end gives an error.",
-      "followUp": {
-        "code": [
-          "public static String mystery(String str)",
-          "{",
-          "    return str.substring(0, str.length() / 2);",
-          "}"
-        ],
-        "questions": [
-          {
-            "id": "values",
-            "prompt": "Determine the result of each call. If a call causes an error, mark it as an error.",
-            "answer": {
-              "kind": "cases",
-              "rows": [
-                {
-                  "input": "mystery(\"code\")",
-                  "expected": "\"co\"",
-                  "why": "This is substring(0, 2), which takes indexes 0 and 1."
-                },
-                {
-                  "input": "mystery(\"cat\")",
-                  "expected": "\"c\"",
-                  "why": "3 / 2 is 1, so this is substring(0, 1)."
-                },
-                {
-                  "input": "mystery(\"a\")",
-                  "expected": "\"\"",
-                  "why": "1 / 2 is 0, so this is substring(0, 0)."
-                },
-                {
-                  "input": "mystery(\"\")",
-                  "expected": "\"\"",
-                  "why": "This is also substring(0, 0), which is allowed."
-                }
-              ]
-            },
-            "check": {
-              "run": "System.out.print(\"\\\"\" + INPUT + \"\\\"\");"
-            }
-          },
-          {
-            "id": "errors",
-            "prompt": "Can any string that isn't null cause an error here? Explain.",
-            "answer": {
-              "kind": "explain",
-              "model": "No. The start is always 0, and half the length is never negative and never more than the length.",
-              "lookFor": [
-                "Did you say no?",
-                "Did you explain why both indexes are always valid?"
-              ],
-              "slips": [
-                {
-                  "says": "Yes, the empty string, because it has no index 0.",
-                  "why": "substring(0, 0) takes no characters, so it doesn't need index 0 to exist."
-                }
-              ]
-            }
-          }
-        ]
-      }
-    },
-    {
-      "id": "all-positive",
-      "status": "draft",
-      "type": "comparing-solutions",
-      "level": 2,
-      "title": "Is every value positive?",
-      "topics": [
-        "2.12",
-        "4.5"
-      ],
-      "trap": "Two solutions can agree on every ordinary input and still differ on an empty array.",
-      "intro": "Both methods are intended to return true if every value in the array is positive.",
-      "code": [
-        "// Solution A",
-        "public static boolean allPositiveA(int[] nums)",
-        "{",
-        "    for (int num : nums)",
-        "    {",
-        "        if (num <= 0)",
-        "        {",
-        "            return false;",
-        "        }",
-        "    }",
-        "",
-        "    return true;",
-        "}",
-        "",
-        "// Solution B",
-        "public static boolean allPositiveB(int[] nums)",
-        "{",
-        "    int min = nums[0];",
-        "",
-        "    for (int num : nums)",
-        "    {",
-        "        if (num < min)",
-        "        {",
-        "            min = num;",
-        "        }",
-        "    }",
-        "",
-        "    return min > 0;",
-        "}"
-      ],
-      "questions": [
-        {
-          "id": "difference",
-          "prompt": "Explain the difference between the two strategies.",
-          "answer": {
-            "kind": "explain",
-            "model": "A looks for one value that breaks the rule and stops as soon as it finds one. B finds the smallest value in the whole array, then checks whether that value is positive.",
-            "lookFor": [
-              "Did you say A can stop early?",
-              "Did you say B always checks the whole array?",
-              "Did you say why the smallest value is enough for B?"
-            ],
-            "slips": [
-              {
-                "says": "They do the same thing in a different order.",
-                "why": "A never needs the smallest value, and B never stops early."
-              }
-            ]
-          }
-        },
-        {
-          "id": "values",
-          "prompt": "Determine the result of each call. If a call causes an error, mark it as an error.",
-          "answer": {
-            "kind": "cases",
-            "rows": [
-              {
-                "input": "allPositiveA(new int[]{3, 0, 5})",
-                "expected": "false",
-                "why": "0 is not positive, so A returns false when it reaches it."
-              },
-              {
-                "input": "allPositiveB(new int[]{3, 0, 5})",
-                "expected": "false",
-                "why": "The smallest value is 0, and 0 > 0 is false."
-              },
-              {
-                "input": "allPositiveA(new int[]{})",
-                "expected": "true",
-                "why": "The loop never runs, so nothing breaks the rule."
-              },
-              {
-                "input": "allPositiveB(new int[]{})",
-                "throws": "ArrayIndexOutOfBoundsException",
-                "why": "nums[0] doesn't exist in an empty array."
-              }
-            ]
-          }
-        },
-        {
-          "id": "equivalent",
-          "prompt": "Are the two solutions equivalent for every array that isn't null? If not, what precondition would make them equivalent?",
-          "answer": {
-            "kind": "explain",
-            "model": "No. They differ on an empty array: A returns true and B causes an error. They are equivalent if the array has at least one element.",
-            "lookFor": [
-              "Did you say no?",
-              "Did you name the empty array?",
-              "Did you give a precondition of at least one element?"
-            ],
-            "slips": [
-              {
-                "says": "Yes, they always give the same answer.",
-                "why": "They do for every array with at least one element. Always try the empty array as well."
-              },
-              {
-                "says": "Both cause an error on an empty array.",
-                "why": "A never uses an index. Its enhanced for loop runs zero times and the method returns true."
-              }
-            ]
-          }
-        },
-        {
-          "id": "recommend",
-          "prompt": "Which solution would you recommend to a student, and why?",
-          "answer": {
-            "kind": "explain",
-            "model": "A. It handles an empty array, it can stop early, and it states the rule directly. B is a reasonable choice only if the smallest value is needed too.",
-            "lookFor": [
-              "Did you mention correctness on an empty array?",
-              "Did you mention stopping early or readability?"
-            ],
-            "slips": [
-              {
-                "says": "B, because it uses only one return statement.",
-                "why": "That is a matter of style. It doesn't make up for the error on an empty array."
-              }
-            ]
-          }
-        }
-      ],
-      "takeaway": "When you compare two solutions, try the empty input first. It is often where they differ.",
-      "followUp": {
-        "intro": "Both methods are intended to return true if the string contains the letter a.",
-        "code": [
-          "// Solution A",
-          "public static boolean hasA(String str)",
-          "{",
-          "    return str.indexOf(\"a\") != -1;",
-          "}",
-          "",
-          "// Solution B",
-          "public static boolean hasB(String str)",
-          "{",
-          "    for (int i = 0; i < str.length() - 1; i++)",
-          "    {",
-          "        if (str.substring(i, i + 1).equals(\"a\"))",
-          "        {",
-          "            return true;",
-          "        }",
-          "    }",
-          "",
-          "    return false;",
-          "}"
-        ],
-        "questions": [
-          {
-            "id": "values",
-            "prompt": "Determine the return value for each call.",
-            "answer": {
-              "kind": "cases",
-              "rows": [
-                {
-                  "input": "hasA(\"sofa\")",
-                  "expected": "true",
-                  "why": "indexOf finds the a at index 3."
-                },
-                {
-                  "input": "hasB(\"sofa\")",
-                  "expected": "false",
-                  "why": "The loop stops after index 2, so the last letter is never checked."
-                },
-                {
-                  "input": "hasB(\"cat\")",
-                  "expected": "true",
-                  "why": "The a is at index 1, which the loop does reach."
-                },
-                {
-                  "input": "hasB(\"\")",
-                  "expected": "false",
-                  "why": "0 < -1 is false, so the loop never runs. There is no a, so this is correct."
-                }
-              ]
-            }
-          },
-          {
-            "id": "smallest",
-            "prompt": "What is the shortest string that gives different results, and what is wrong with Solution B?",
-            "answer": {
-              "kind": "explain",
-              "model": "\"a\". The condition i < str.length() - 1 leaves out the last index, so B never checks the last character. The condition should be i < str.length().",
-              "lookFor": [
-                "Did you give \"a\"?",
-                "Did you say the last character is skipped?"
-              ],
-              "slips": [
-                {
-                  "says": "The empty string.",
-                  "why": "Both return false for the empty string, which is correct."
-                },
-                {
-                  "says": "The loop needs the - 1 because of i + 1.",
-                  "why": "The end index can equal the length, so substring(i, i + 1) is safe at the last index."
-                }
-              ]
-            }
-          }
-        ],
-        "proofs": [
-          {
-            "claim": "The shortest string that differs is \"a\".",
-            "run": "System.out.print(hasA(\"a\") + \" \" + hasB(\"a\") + \" \" + hasA(\"\") + \" \" + hasB(\"\"));",
-            "expected": "true false false false"
-          },
-          {
-            "claim": "Without the - 1, B works and causes no error.",
-            "replace": [
-              [
-                "i < str.length() - 1",
-                "i < str.length()"
-              ]
-            ],
-            "run": "System.out.print(hasB(\"sofa\") + \" \" + hasB(\"a\") + \" \" + hasB(\"\") + \" \" + hasB(\"bcd\"));",
-            "expected": "true true false false"
-          }
-        ]
-      }
+     }
     }
-  ]
+   ],
+   "followUp": {
+    "code": [
+     "public static void swap(int[] a, int[] b)",
+     "{",
+     "    int[] temp = a;",
+     "    a = b;",
+     "    b = temp;",
+     "    a[0] = 9;",
+     "}"
+    ],
+    "usage": [
+     "int[] one = {1};",
+     "int[] two = {2};",
+     "swap(one, two);"
+    ],
+    "question": {
+     "id": "follow-up",
+     "type": "references",
+     "prompt": "What is the value of `two[0]` after this code runs?",
+     "input": "two[0]",
+     "answer": {
+      "kind": "value",
+      "expected": "9",
+      "commonWrong": [
+       {
+        "text": "2",
+        "why": "After the swap, `a` refers to the array that `two` refers to. Setting `a[0]` to 9 changes that array."
+       },
+       {
+        "text": "1",
+        "why": "`one` and `two` were never swapped. Only the parameters `a` and `b` were."
+       }
+      ]
+     },
+     "explanation": "Inside `swap`, `a` ends up referring to the same array as `two`, so `a[0] = 9` changes it. `one` and `two` still refer to their original arrays."
+    }
+   }
+  },
+  {
+   "id": "shared-pairs",
+   "status": "draft",
+   "level": 2,
+   "title": "Two arrays, two loops",
+   "topics": [
+    "2.11",
+    "4.5"
+   ],
+   "trap": "A nested loop compares each element with every element of the other array, not only the one at the same index.",
+   "code": [
+    "public static int mystery(int[] a, int[] b)",
+    "{",
+    "    int result = 0;",
+    "",
+    "    for (int i = 0; i < a.length; i++)",
+    "    {",
+    "        for (int j = 0; j < b.length; j++)",
+    "        {",
+    "            if (a[i] == b[j])",
+    "            {",
+    "                result++;",
+    "            }",
+    "        }",
+    "    }",
+    "",
+    "    return result;",
+    "}"
+   ],
+   "takeaway": "When one loop is inside another, list which pairs get compared before you count anything.",
+   "questions": [
+    {
+     "id": "call",
+     "type": "code-tracing",
+     "prompt": "What does this call return?",
+     "input": "mystery(new int[]{1, 2}, new int[]{2, 1})",
+     "answer": {
+      "kind": "value",
+      "expected": "2",
+      "commonWrong": [
+       {
+        "text": "0",
+        "why": "This compares only elements at the same index. The inner loop compares each element of `a` with every element of `b`."
+       },
+       {
+        "text": "1",
+        "why": "The code doesn't stop at the first match. It returns only after both loops finish."
+       },
+       {
+        "text": "4",
+        "why": "The inner `if` is tested four times, but it is true only twice."
+       }
+      ]
+     },
+     "explanation": "The 1 in `a` matches the 1 in `b`, and the 2 in `a` matches the 2 in `b`. The matches are at different indexes, but every pair is compared.",
+     "picture": [
+      "i = 0 (1)   compared with 2, 1   one match",
+      "i = 1 (2)   compared with 2, 1   one match"
+     ],
+     "deeper": {
+      "prompt": "What does this call return?",
+      "input": "mystery(new int[]{4, 4}, new int[]{4, 4})",
+      "answer": {
+       "kind": "value",
+       "expected": "4",
+       "commonWrong": [
+        {
+         "text": "2",
+         "why": "Each 4 in `a` is compared with both 4s in `b`, so each one adds 2."
+        },
+        {
+         "text": "1",
+         "why": "The method counts matching pairs, not different values."
+        }
+       ]
+      },
+      "explanation": "There are two 4s in `a`, and each matches two 4s in `b`. That makes four matching pairs."
+     }
+    },
+    {
+     "id": "purpose",
+     "type": "algorithm-recognition",
+     "prompt": "What does the method count? Answer in one sentence.",
+     "answer": {
+      "kind": "explain",
+      "model": "It counts the pairs, made of one element from `a` and one from `b`, whose values are equal.",
+      "lookFor": [
+       "Did you say it counts matches between the two arrays?",
+       "Does your sentence allow matches at different indexes?"
+      ],
+      "slips": [
+       {
+        "says": "It counts the positions where the two arrays match.",
+        "why": "For {1, 2} and {2, 1}, no position matches, but the method returns 2."
+       },
+       {
+        "says": "It counts how many different values the arrays share.",
+        "why": "For {4, 4} and {4, 4}, they share one value, but the method returns 4."
+       }
+      ]
+     },
+     "deeper": {
+      "prompt": "Can the method return a number greater than `a.length`? Explain why or why not.",
+      "answer": {
+       "kind": "explain",
+       "model": "Yes. One element of `a` can match several elements of `b`, and each match adds 1.",
+       "lookFor": [
+        "Did you say yes?",
+        "Did you say one element of `a` can match more than once?"
+       ],
+       "slips": [
+        {
+         "says": "No, because the outer loop runs `a.length` times.",
+         "why": "The count goes up in the inner loop, which can add more than 1 for each `i`."
+        }
+       ]
+      }
+     }
+    },
+    {
+     "id": "start",
+     "type": "edge-cases",
+     "change": [
+      [
+       "int j = 0",
+       "int j = i"
+      ]
+     ],
+     "prompt": "What does this call return?",
+     "input": "mystery(new int[]{1, 2}, new int[]{2, 1})",
+     "answer": {
+      "kind": "value",
+      "expected": "1",
+      "commonWrong": [
+       {
+        "text": "2",
+        "why": "The inner loop starts at `i`, not 0. When `i` is 1, the element `b[0]` is never checked."
+       },
+       {
+        "text": "0",
+        "why": "When `i` is 0, `j` still goes through every index of `b`, so the 1s match."
+       }
+      ]
+     },
+     "explanation": "When `i` is 0, 1 is compared with 2 and 1, which gives one match. When `i` is 1, 2 is compared only with `b[1]`, which is 1.",
+     "deeper": {
+      "prompt": "What does this call return?",
+      "input": "mystery(new int[]{3, 5, 5}, new int[]{5})",
+      "answer": {
+       "kind": "value",
+       "expected": "0",
+       "canError": true,
+       "commonWrong": [
+        {
+         "text": "2",
+         "why": "When `i` is 1 or 2, `j` starts past the end of `b`, so the inner loop doesn't run."
+        },
+        {
+         "error": true,
+         "why": "The condition `j < b.length` is tested before `b[j]` is used, so no invalid index is reached."
+        }
+       ]
+      },
+      "explanation": "When `i` is 0, 3 is compared with 5. When `i` is 1 or 2, the condition `j < 1` is false right away."
+     }
+    }
+   ],
+   "followUp": {
+    "code": [
+     "public static int mystery(int[] a, int[] b)",
+     "{",
+     "    int result = 0;",
+     "",
+     "    for (int x : a)",
+     "    {",
+     "        for (int y : b)",
+     "        {",
+     "            if (x < y)",
+     "            {",
+     "                result++;",
+     "            }",
+     "        }",
+     "    }",
+     "",
+     "    return result;",
+     "}"
+    ],
+    "question": {
+     "id": "follow-up",
+     "type": "code-tracing",
+     "prompt": "What does this call return?",
+     "input": "mystery(new int[]{1, 5}, new int[]{2, 6})",
+     "answer": {
+      "kind": "value",
+      "expected": "3",
+      "commonWrong": [
+       {
+        "text": "2",
+        "why": "This compares only 1 with 2 and 5 with 6. The code also compares 1 with 6."
+       },
+       {
+        "text": "4",
+        "why": "There are four comparisons, but 5 < 2 is false."
+       }
+      ]
+     },
+     "explanation": "1 is less than both 2 and 6. 5 is less than 6 only. That makes three."
+    }
+   }
+  },
+  {
+   "id": "filtered-average",
+   "status": "draft",
+   "level": 2,
+   "title": "A result with a condition",
+   "topics": [
+    "2.9",
+    "4.5"
+   ],
+   "trap": "A good summary says what the code achieves and includes every condition.",
+   "intro": "Precondition: `nums` contains at least one positive number.",
+   "code": [
+    "public static double mystery(int[] nums)",
+    "{",
+    "    int sum = 0;",
+    "    int count = 0;",
+    "",
+    "    for (int num : nums)",
+    "    {",
+    "        if (num > 0)",
+    "        {",
+    "            sum += num;",
+    "            count++;",
+    "        }",
+    "    }",
+    "",
+    "    return (double) sum / count;",
+    "}"
+   ],
+   "takeaway": "Check a summary against every if in the code. Each condition should show up in your sentence.",
+   "questions": [
+    {
+     "id": "purpose",
+     "type": "summarizing",
+     "prompt": "What does the method return? Answer in one sentence, without describing the steps.",
+     "answer": {
+      "kind": "explain",
+      "model": "It returns the average of the positive numbers in the array.",
+      "lookFor": [
+       "Did you say average?",
+       "Did you say only positive numbers are used?"
+      ],
+      "slips": [
+       {
+        "says": "It returns the average of the array.",
+        "why": "For {4, -2, 5}, the average of all three is about 2.3, but the method returns 4.5."
+       },
+       {
+        "says": "It adds the positive numbers, counts them, then divides.",
+        "why": "That is accurate, but it lists the steps. The word \"average\" says what they achieve."
+       }
+      ]
+     },
+     "deeper": {
+      "prompt": "What does this call return?",
+      "input": "mystery(new int[]{0, 6})",
+      "answer": {
+       "kind": "value",
+       "expected": "6.0",
+       "commonWrong": [
+        {
+         "text": "3.0",
+         "why": "0 is not greater than 0, so it isn't counted."
+        }
+       ]
+      },
+      "explanation": "Only 6 passes the test, so `sum` is 6 and `count` is 1."
+     }
+    },
+    {
+     "id": "division",
+     "type": "output-prediction",
+     "change": [
+      [
+       "(double) sum / count",
+       "sum / count"
+      ]
+     ],
+     "prompt": "What does this call return?",
+     "input": "mystery(new int[]{4, -2, 5})",
+     "answer": {
+      "kind": "value",
+      "expected": "4.0",
+      "commonWrong": [
+       {
+        "text": "4.5",
+        "why": "There is no cast to double here. `sum` and `count` are both int, so the division drops the fraction."
+       },
+       {
+        "text": "2.0",
+        "why": "The -2 fails the test, so it changes neither `sum` nor `count`."
+       }
+      ]
+     },
+     "explanation": "`sum` is 9 and `count` is 2. 9 / 2 is integer division, which gives 4. The return type is double, so the method returns 4.0.",
+     "deeper": {
+      "prompt": "The return type is already double. Why isn't that enough to keep the fraction?",
+      "answer": {
+       "kind": "explain",
+       "model": "The division happens first, with two int values, so the fraction is already gone. Only then is the result turned into a double.",
+       "lookFor": [
+        "Did you say the division happens before the change to double?",
+        "Did you say both values are int?"
+       ],
+       "slips": [
+        {
+         "says": "The method rounds the answer.",
+         "why": "Integer division doesn't round. It drops the fraction, so 9 / 5 gives 1, not 2."
+        }
+       ]
+      }
+     }
+    },
+    {
+     "id": "zero",
+     "type": "edge-cases",
+     "change": [
+      [
+       "num > 0",
+       "num >= 0"
+      ]
+     ],
+     "prompt": "What does this call return?",
+     "input": "mystery(new int[]{0, 6, -3})",
+     "answer": {
+      "kind": "value",
+      "expected": "3.0",
+      "commonWrong": [
+       {
+        "text": "6.0",
+        "why": "The condition is `>=` here, so 0 is counted."
+       },
+       {
+        "text": "1.0",
+        "why": "The -3 fails the test, so it isn't added or counted."
+       }
+      ]
+     },
+     "explanation": "0 and 6 pass the test, so `sum` is 6 and `count` is 2.",
+     "deeper": {
+      "prompt": "Suppose `>=` were changed to `>`. For which arrays would the result be different?",
+      "answer": {
+       "kind": "explain",
+       "model": "Arrays that contain at least one 0. The precondition says there is also a positive number, so leaving out a 0 always raises the average.",
+       "lookFor": [
+        "Did you say the array has to contain a 0?",
+        "Did you avoid giving only one example?"
+       ],
+       "slips": [
+        {
+         "says": "None, because adding 0 doesn't change the sum.",
+         "why": "It doesn't change `sum`, but it does add 1 to `count`."
+        }
+       ]
+      }
+     }
+    }
+   ],
+   "proofs": [
+    {
+     "claim": "The average of 4, -2 and 5 is about 2.3.",
+     "run": "System.out.print((4 - 2 + 5) / 3.0 > 2.3 && (4 - 2 + 5) / 3.0 < 2.4);",
+     "expected": "true"
+    },
+    {
+     "claim": "The method returns 4.5 for {4, -2, 5}.",
+     "run": "System.out.print(mystery(new int[]{4, -2, 5}));",
+     "expected": "4.5"
+    },
+    {
+     "claim": "9 / 5 gives 1.",
+     "run": "System.out.print(9 / 5);",
+     "expected": "1"
+    }
+   ],
+   "followUp": {
+    "intro": "Precondition: `words` contains at least one string.",
+    "code": [
+     "public static String mystery(String[] words)",
+     "{",
+     "    String result = words[0];",
+     "",
+     "    for (String w : words)",
+     "    {",
+     "        if (w.length() >= result.length())",
+     "        {",
+     "            result = w;",
+     "        }",
+     "    }",
+     "",
+     "    return result;",
+     "}"
+    ],
+    "question": {
+     "id": "follow-up",
+     "type": "summarizing",
+     "prompt": "Which word does the method return? Answer in one sentence that also covers ties.",
+     "answer": {
+      "kind": "explain",
+      "model": "It returns the longest word, and if several are tied, the last of them.",
+      "lookFor": [
+       "Did you say the longest word?",
+       "Did you say the last one wins a tie?"
+      ],
+      "slips": [
+       {
+        "says": "The first of the longest words.",
+        "why": "The condition uses `>=`, so a later word of the same length replaces the earlier one."
+       },
+       {
+        "says": "The last word.",
+        "why": "For {\"moon\", \"sun\"}, it returns \"moon\"."
+       }
+      ]
+     }
+    },
+    "proofs": [
+     {
+      "claim": "Ties go to the last word, and a shorter last word loses.",
+      "run": "System.out.print(mystery(new String[]{\"sun\", \"moon\", \"star\"}) + \" \" + mystery(new String[]{\"moon\", \"sun\"}));",
+      "expected": "star moon"
+     }
+    ]
+   }
+  },
+  {
+   "id": "zero-negatives",
+   "status": "draft",
+   "level": 2,
+   "title": "Clearing negative numbers",
+   "topics": [
+    "4.3",
+    "4.4"
+   ],
+   "trap": "A variable that receives an array element holds a copy, so assigning to it does not change the array.",
+   "intro": "This method is meant to replace every negative number in the array with 0.",
+   "code": [
+    "public static void fixNegatives(int[] nums)",
+    "{",
+    "    for (int num : nums)",
+    "    {",
+    "        if (num < 0)",
+    "        {",
+    "            num = 0;",
+    "        }",
+    "    }",
+    "}"
+   ],
+   "usage": [
+    "int[] data = {1, -2, 3};",
+    "fixNegatives(data);"
+   ],
+   "takeaway": "Only an assignment to an element, such as nums[i] = 0, changes what the array holds.",
+   "questions": [
+    {
+     "id": "contents",
+     "type": "logical-error",
+     "prompt": "What is the value of `data[1]` after this code runs?",
+     "input": "data[1]",
+     "answer": {
+      "kind": "value",
+      "expected": "-2",
+      "commonWrong": [
+       {
+        "text": "0",
+        "why": "That is what the method is meant to do. But `num` is a copy of the element, so `num = 0` leaves the array alone."
+       }
+      ]
+     },
+     "explanation": "`num` receives a copy of each element. Setting `num` to 0 changes the copy, not the array.",
+     "deeper": {
+      "prompt": "Rewrite the loop so that the method works. You can write the code or describe it.",
+      "answer": {
+       "kind": "explain",
+       "model": "Loop over the indexes with `for (int i = 0; i < nums.length; i++)`, test `nums[i]`, and write `nums[i] = 0;`.",
+       "lookFor": [
+        "Does your loop go over indexes?",
+        "Do you assign to `nums[i]`?"
+       ],
+       "slips": [
+        {
+         "says": "Use `num = nums[0]` first.",
+         "why": "`num` would still be a separate variable, so assigning to it can't change the array."
+        }
+       ]
+      }
+     }
+    },
+    {
+     "id": "index",
+     "type": "references",
+     "change": [
+      [
+       "    for (int num : nums)\n    {",
+       "    for (int i = 0; i < nums.length; i++)\n    {\n        int num = nums[i];\n"
+      ]
+     ],
+     "prompt": "What is the value of `data[1]` after this code runs?",
+     "input": "data[1]",
+     "answer": {
+      "kind": "value",
+      "expected": "-2",
+      "commonWrong": [
+       {
+        "text": "0",
+        "why": "The loop uses an index now, but the assignment still goes to `num`, which is a copy of `nums[i]`."
+       }
+      ]
+     },
+     "explanation": "`int num = nums[i]` copies the element into `num`. Nothing is ever assigned to `nums[i]`, so the array stays the same.",
+     "deeper": {
+      "prompt": "Changing one line would make this method work. Which line would you change, and to what?",
+      "answer": {
+       "kind": "explain",
+       "model": "Change `num = 0;` to `nums[i] = 0;`.",
+       "lookFor": [
+        "Did you assign to `nums[i]`?"
+       ],
+       "slips": [
+        {
+         "says": "Change `int num = nums[i];` to `nums[i] = num;`.",
+         "why": "Then `num` would never be declared, so the code wouldn't compile."
+        }
+       ]
+      }
+     }
+    },
+    {
+     "id": "harmless",
+     "type": "edge-cases",
+     "prompt": "The method has a mistake, but for some arrays the result is still what was wanted. Which arrays?",
+     "answer": {
+      "kind": "explain",
+      "model": "Arrays with no negative numbers, because they don't need any changes.",
+      "lookFor": [
+       "Did you describe every such array, not only one example?"
+      ],
+      "slips": [
+       {
+        "says": "Arrays where every number is positive.",
+        "why": "That is close, but zeros are fine too."
+       }
+      ]
+     },
+     "deeper": {
+      "prompt": "A student wants to fix the method by changing `<` to `<=`. Would that work? Explain.",
+      "answer": {
+       "kind": "explain",
+       "model": "No. The condition already finds the right numbers. The mistake is that 0 is assigned to `num`, a copy, instead of to the array.",
+       "lookFor": [
+        "Did you say no?",
+        "Did you say the assignment is the real mistake?"
+       ],
+       "slips": [
+        {
+         "says": "Yes, because 0 is skipped now.",
+         "why": "0 doesn't need to change, and the array still wouldn't be changed at all."
+        }
+       ]
+      }
+     }
+    }
+   ],
+   "proofs": [
+    {
+     "claim": "Assigning to nums[i] fixes the index version.",
+     "replace": [
+      [
+       "    for (int num : nums)\n    {",
+       "    for (int i = 0; i < nums.length; i++)\n    {\n        int num = nums[i];\n"
+      ],
+      [
+       "            num = 0;",
+       "            nums[i] = 0;"
+      ]
+     ],
+     "useUsage": true,
+     "run": "System.out.print(data[0] + \" \" + data[1] + \" \" + data[2]);",
+     "expected": "1 0 3"
+    }
+   ],
+   "followUp": {
+    "code": [
+     "String[] words = {\"cat\", \"dog\"};",
+     "",
+     "for (String word : words)",
+     "{",
+     "    word = word.substring(0, 1);",
+     "}",
+     "",
+     "System.out.println(words[0]);"
+    ],
+    "question": {
+     "id": "follow-up",
+     "type": "output-prediction",
+     "prompt": "What does this code print?",
+     "answer": {
+      "kind": "output",
+      "expected": "cat",
+      "commonWrong": [
+       {
+        "text": "c",
+        "why": "The loop assigns the shorter string to `word`, a separate variable. The array still holds \"cat\"."
+       }
+      ]
+     },
+     "explanation": "`word` starts as a copy of each reference in the array. Making `word` refer to a new string doesn't change what `words[0]` refers to."
+    }
+   }
+  },
+  {
+   "id": "trim-ends",
+   "status": "draft",
+   "level": 2,
+   "title": "Cutting a string",
+   "topics": [
+    "1.15"
+   ],
+   "trap": "The end index of substring is not included, so the two indexes can be equal.",
+   "code": [
+    "public static String mystery(String s)",
+    "{",
+    "    return s.substring(1, s.length() - 1);",
+    "}"
+   ],
+   "takeaway": "With substring, work out both index values. Equal indexes give an empty string, and a start greater than the end gives an error.",
+   "questions": [
+    {
+     "id": "two-letters",
+     "type": "edge-cases",
+     "prompt": "What does this call return? If it causes an error, tap Error.",
+     "input": "mystery(\"hi\")",
+     "answer": {
+      "kind": "value",
+      "expected": "\"\"",
+      "canError": true,
+      "commonWrong": [
+       {
+        "error": true,
+        "why": "The call becomes `substring(1, 1)`. A start equal to the end is allowed."
+       },
+       {
+        "text": "i",
+        "why": "The end index is 1, and the end is not included, so the character at index 1 is left out."
+       },
+       {
+        "text": "hi",
+        "why": "The call becomes `substring(1, 1)`, so neither character is taken."
+       }
+      ]
+     },
+     "explanation": "The length is 2, so this is `substring(1, 1)`. It takes no characters, which gives the empty string `\"\"`.",
+     "picture": [
+      "0   1   2",
+      "| h | i |",
+      "    ^",
+      "    start and end"
+     ],
+     "deeper": {
+      "prompt": "What does this call return? If it causes an error, tap Error.",
+      "input": "mystery(\"a\")",
+      "answer": {
+       "kind": "value",
+       "throws": "StringIndexOutOfBoundsException",
+       "canError": true,
+       "commonWrong": [
+        {
+         "text": "\"\"",
+         "why": "The length is 1, so this is `substring(1, 0)`. The start can't be greater than the end."
+        }
+       ]
+      },
+      "explanation": "The call becomes `substring(1, 0)`. A start greater than the end causes an error."
+     }
+    },
+    {
+     "id": "minus-two",
+     "type": "code-tracing",
+     "change": [
+      [
+       "s.length() - 1",
+       "s.length() - 2"
+      ]
+     ],
+     "prompt": "What does this call return?",
+     "input": "mystery(\"hello\")",
+     "answer": {
+      "kind": "value",
+      "expected": "\"el\"",
+      "commonWrong": [
+       {
+        "text": "ell",
+        "why": "The end index is 5 - 2, which is 3. The character at index 3 is not included."
+       },
+       {
+        "text": "hel",
+        "why": "The start index is 1, so the first character is left out."
+       }
+      ]
+     },
+     "explanation": "The length is 5, so this is `substring(1, 3)`. It takes the characters at indexes 1 and 2.",
+     "deeper": {
+      "prompt": "How long is the shortest string that this method accepts without an error? Type a number.",
+      "answer": {
+       "kind": "value",
+       "expected": "3",
+       "commonWrong": [
+        {
+         "text": "2",
+         "why": "For length 2, this is `substring(1, 0)`, which causes an error."
+        },
+        {
+         "text": "4",
+         "why": "Length 3 works. It gives `substring(1, 1)`, which is the empty string."
+        }
+       ]
+      },
+      "explanation": "The start is 1, so the end has to be at least 1. `s.length() - 2` is at least 1 when the length is at least 3.",
+      "check": {
+       "run": "for (String s : new String[]{\"abcd\", \"abc\", \"ab\", \"a\", \"\"}) { try { mystery(s); } catch (Exception e) { System.out.print(s.length() + 1); break; } }"
+      }
+     }
+    },
+    {
+     "id": "purpose",
+     "type": "summarizing",
+     "prompt": "Suppose the string has at least two characters. What does the method return? Answer in one sentence.",
+     "answer": {
+      "kind": "explain",
+      "model": "It returns the string without its first and last characters.",
+      "lookFor": [
+       "Did you say the first character is left out?",
+       "Did you say the last character is left out?"
+      ],
+      "slips": [
+       {
+        "says": "The string without its first character.",
+        "why": "The end index is `length() - 1`, and it isn't included, so the last character is left out too."
+       },
+       {
+        "says": "The string without its first and last two characters.",
+        "why": "For \"hello\", it returns \"ell\". Only one character is removed at each end."
+       }
+      ]
+     },
+     "deeper": {
+      "prompt": "Write a precondition that would prevent every possible error, without ruling out any string that works.",
+      "answer": {
+       "kind": "explain",
+       "model": "`s` is not null and has at least two characters.",
+       "lookFor": [
+        "Did you say at least two characters?",
+        "Did you also rule out null?"
+       ],
+       "slips": [
+        {
+         "says": "At least three characters.",
+         "why": "Two characters work. The result is the empty string."
+        },
+        {
+         "says": "The string is not empty.",
+         "why": "\"a\" is not empty, but it causes an error."
+        }
+       ]
+      }
+     }
+    }
+   ],
+   "proofs": [
+    {
+     "claim": "mystery(\"hello\") returns \"ell\".",
+     "run": "System.out.print(mystery(\"hello\"));",
+     "expected": "ell"
+    }
+   ],
+   "followUp": {
+    "code": [
+     "public static String mystery(String s)",
+     "{",
+     "    return s.substring(0, s.length() / 2);",
+     "}"
+    ],
+    "question": {
+     "id": "follow-up",
+     "type": "edge-cases",
+     "prompt": "What does this call return? If it causes an error, tap Error.",
+     "input": "mystery(\"a\")",
+     "answer": {
+      "kind": "value",
+      "expected": "\"\"",
+      "canError": true,
+      "commonWrong": [
+       {
+        "text": "a",
+        "why": "1 / 2 is integer division, which gives 0. The end index is 0, so no characters are taken."
+       },
+       {
+        "error": true,
+        "why": "The call becomes `substring(0, 0)`. A start equal to the end is allowed."
+       }
+      ]
+     },
+     "explanation": "The length is 1, and 1 / 2 is 0. `substring(0, 0)` takes no characters, which gives the empty string `\"\"`."
+    }
+   }
+  },
+  {
+   "id": "starts-with-a",
+   "status": "draft",
+   "level": 2,
+   "title": "Two ways to check the first letter",
+   "topics": [
+    "1.15",
+    "2.5"
+   ],
+   "trap": "Two solutions can agree on every ordinary input and still differ on an empty one.",
+   "intro": "Both methods are meant to return true if the string starts with a.",
+   "code": [
+    "// Solution 1",
+    "public static boolean first(String s)",
+    "{",
+    "    return s.substring(0, 1).equals(\"a\");",
+    "}",
+    "",
+    "// Solution 2",
+    "public static boolean second(String s)",
+    "{",
+    "    return s.indexOf(\"a\") == 0;",
+    "}"
+   ],
+   "takeaway": "When you compare two solutions, try the empty input first. It is often where they differ.",
+   "questions": [
+    {
+     "id": "differ",
+     "type": "comparing-solutions",
+     "prompt": "For one string, `first` causes an error but `second` returns false. Which string? (It isn't null.)",
+     "answer": {
+      "kind": "value",
+      "expected": "\"\"",
+      "commonWrong": [
+       {
+        "text": "b",
+        "why": "Both methods return false for \"b\". `first` needs a string with no character at index 0."
+       },
+       {
+        "text": "a",
+        "why": "Both methods return true for \"a\"."
+       }
+      ]
+     },
+     "explanation": "It is the empty string, `\"\"`. It has length 0, so `substring(0, 1)` asks for a character that doesn't exist. `indexOf` returns -1 instead, and `-1 == 0` is false.",
+     "check": {
+      "run": "for (String s : new String[]{\"a\", \"b\", \"ab\", \"\"}) { try { first(s); } catch (Exception e) { System.out.print(\"\\\"\" + s + \"\\\"\" + (second(s) ? \"?\" : \"\")); } }"
+     },
+     "deeper": {
+      "prompt": "Why doesn't `second` cause an error for the empty string?",
+      "answer": {
+       "kind": "explain",
+       "model": "`indexOf` looks for a and returns -1 when it isn't there. It never asks for a character at a particular index.",
+       "lookFor": [
+        "Did you say `indexOf` returns -1 when nothing is found?"
+       ],
+       "slips": [
+        {
+         "says": "`indexOf` returns 0 for an empty string.",
+         "why": "Then `second` would return true. It returns -1, so the result is false."
+        }
+       ]
+      }
+     }
+    },
+    {
+     "id": "banana",
+     "type": "code-tracing",
+     "prompt": "What does this call return?",
+     "input": "second(\"banana\")",
+     "answer": {
+      "kind": "value",
+      "expected": "false",
+      "commonWrong": [
+       {
+        "text": "true",
+        "why": "\"banana\" contains an a, but the first one is at index 1, not 0."
+       }
+      ]
+     },
+     "explanation": "`indexOf(\"a\")` returns 1, the index of the first a. `1 == 0` is false.",
+     "deeper": {
+      "prompt": "Suppose `== 0` were changed to `>= 0`. What would `second` check then?",
+      "answer": {
+       "kind": "explain",
+       "model": "Whether the string contains an a anywhere.",
+       "lookFor": [
+        "Did you say the a can be anywhere in the string?"
+       ],
+       "slips": [
+        {
+         "says": "Whether the string has an a after the first letter.",
+         "why": "Index 0 passes the test too, so \"apple\" would still give true."
+        }
+       ]
+      }
+     }
+    },
+    {
+     "id": "guard",
+     "type": "logical-error",
+     "change": [
+      [
+       "return s.substring(0, 1).equals(\"a\");",
+       "return s.length() > 0\n        && s.substring(0, 1).equals(\"a\");"
+      ]
+     ],
+     "prompt": "What does this call return? If it causes an error, tap Error.",
+     "input": "first(\"\")",
+     "answer": {
+      "kind": "value",
+      "expected": "false",
+      "canError": true,
+      "commonWrong": [
+       {
+        "error": true,
+        "why": "The left side of `&&` is false, so Java never runs the `substring` call on the right side."
+       },
+       {
+        "text": "true",
+        "why": "The length is 0, so the left side of `&&` is false. That makes the whole condition false."
+       }
+      ]
+     },
+     "explanation": "`s.length() > 0` is false. With `&&`, Java then skips the right side, so `substring` is never called.",
+     "deeper": {
+      "prompt": "Suppose the two sides of `&&` swapped places. What would this call return? If it would cause an error, tap Error.",
+      "input": "first(\"\")",
+      "answer": {
+       "kind": "value",
+       "throws": "StringIndexOutOfBoundsException",
+       "canError": true,
+       "commonWrong": [
+        {
+         "text": "false",
+         "why": "`substring(0, 1)` would run first, before the length is checked."
+        }
+       ]
+      },
+      "explanation": "Java evaluates the left side first. `substring(0, 1)` would run on an empty string before the length check could stop it.",
+      "check": {
+       "replace": [
+        [
+         "return s.length() > 0\n        && s.substring(0, 1).equals(\"a\");",
+         "return s.substring(0, 1).equals(\"a\") && s.length() > 0;"
+        ]
+       ]
+      }
+     }
+    }
+   ],
+   "proofs": [
+    {
+     "claim": "Both return false for b and true for a.",
+     "run": "System.out.print(first(\"b\") + \" \" + second(\"b\") + \" \" + first(\"a\") + \" \" + second(\"a\"));",
+     "expected": "false false true true"
+    }
+   ],
+   "followUp": {
+    "intro": "This method is meant to return true if the string ends with z.",
+    "code": [
+     "public static boolean endsWithZ(String s)",
+     "{",
+     "    return s.indexOf(\"z\") == s.length() - 1;",
+     "}"
+    ],
+    "question": {
+     "id": "follow-up",
+     "type": "edge-cases",
+     "prompt": "What does this call return? If it causes an error, tap Error.",
+     "input": "endsWithZ(\"\")",
+     "answer": {
+      "kind": "value",
+      "expected": "true",
+      "canError": true,
+      "commonWrong": [
+       {
+        "text": "false",
+        "why": "That is what it should return. But `indexOf` gives -1 when there is no z, and the length minus 1 is also -1."
+       },
+       {
+        "error": true,
+        "why": "Neither `indexOf` nor `length` causes an error on an empty string."
+       }
+      ]
+     },
+     "explanation": "There is no z, so `indexOf` returns -1. The length is 0, so the right side is also -1. They are equal, so the method wrongly returns true."
+    }
+   }
+  },
+  {
+   "id": "branch-order",
+   "status": "draft",
+   "level": 2,
+   "title": "Two conditions",
+   "topics": [
+    "2.3",
+    "2.4"
+   ],
+   "trap": "In an if / else if chain, only the first true condition runs, so the order of the tests matters.",
+   "code": [
+    "int score = 12;",
+    "int bonus = 0;",
+    "",
+    "if (score > 5)",
+    "{",
+    "    bonus += 1;",
+    "}",
+    "else if (score > 10)",
+    "{",
+    "    bonus += 5;",
+    "}",
+    "",
+    "System.out.println(bonus);"
+   ],
+   "takeaway": "In an if / else if chain, ask which condition is true first, not which conditions are true.",
+   "questions": [
+    {
+     "id": "chain",
+     "type": "output-prediction",
+     "prompt": "What does this code print?",
+     "answer": {
+      "kind": "output",
+      "expected": "1",
+      "commonWrong": [
+       {
+        "text": "5",
+        "why": "12 > 10 is true, but that test is never reached. 12 > 5 is true first, and the rest of the chain is skipped."
+       },
+       {
+        "text": "6",
+        "why": "Only one part of an if / else if chain can run. The second condition is skipped once the first is true."
+       },
+       {
+        "text": "0",
+        "why": "12 > 5 is true, so the first body runs and adds 1."
+       }
+      ]
+     },
+     "explanation": "12 > 5 is true, so `bonus` becomes 1. Because of `else`, the second condition is never tested.",
+     "deeper": {
+      "prompt": "No value of `score` can make this code print 5. Why not?",
+      "answer": {
+       "kind": "explain",
+       "model": "Any score above 10 is also above 5, so the first condition is true and the second one is never tested.",
+       "lookFor": [
+        "Did you say every score above 10 is also above 5?",
+        "Did you say the second condition is then skipped?"
+       ],
+       "slips": [
+        {
+         "says": "Because `score` is 12.",
+         "why": "Changing 12 to another number doesn't help. 20 gives 1 too."
+        }
+       ]
+      }
+     }
+    },
+    {
+     "id": "separate",
+     "type": "code-tracing",
+     "change": [
+      [
+       "else if (score > 10)",
+       "\nif (score > 10)"
+      ]
+     ],
+     "prompt": "What does this code print?",
+     "answer": {
+      "kind": "output",
+      "expected": "6",
+      "commonWrong": [
+       {
+        "text": "1",
+        "why": "There is no `else` here. The second `if` is tested on its own, and 12 > 10 is true."
+       },
+       {
+        "text": "5",
+        "why": "`+=` adds to `bonus`, which is already 1."
+       }
+      ]
+     },
+     "explanation": "These are two separate if statements, so both are tested. 12 passes both, and `bonus` gets 1 and then 5.",
+     "deeper": {
+      "prompt": "Suppose `score` were 8. What would this code print?",
+      "answer": {
+       "kind": "output",
+       "expected": "1",
+       "commonWrong": [
+        {
+         "text": "6",
+         "why": "8 is not greater than 10, so the second body doesn't run."
+        },
+        {
+         "text": "0",
+         "why": "8 > 5 is true, so the first body runs."
+        }
+       ]
+      },
+      "explanation": "8 > 5 is true and 8 > 10 is false, so only 1 is added.",
+      "check": {
+       "replace": [
+        [
+         "score = 12",
+         "score = 8"
+        ]
+       ]
+      }
+     }
+    },
+    {
+     "id": "mistake",
+     "type": "logical-error",
+     "intro": "Scores above 10 should earn a bonus of 5. Other scores above 5 should earn 1.",
+     "prompt": "The code doesn't do this. What is the mistake?",
+     "answer": {
+      "kind": "explain",
+      "model": "The conditions are in the wrong order. `score > 5` is tested first, so scores above 10 are caught there and earn only 1.",
+      "lookFor": [
+       "Did you say the order of the conditions is the problem?",
+       "Did you say scores above 10 are caught by the first condition?"
+      ],
+      "slips": [
+       {
+        "says": "The `else` should be removed.",
+        "why": "Then a score of 12 would earn 1 and 5, which makes 6 instead of 5."
+       }
+      ]
+     },
+     "deeper": {
+      "prompt": "How could you fix it without changing the order of the two parts?",
+      "answer": {
+       "kind": "explain",
+       "model": "Make the first condition leave out the high scores: `score > 5 && score <= 10`.",
+       "lookFor": [
+        "Does your fix give 5 for a score of 12?",
+        "Does it still give 1 for a score of 8?"
+       ],
+       "slips": [
+        {
+         "says": "Change the first condition to `score < 10`.",
+         "why": "Then a score of 3 would earn 1, although it should earn nothing."
+        }
+       ]
+      }
+     }
+    }
+   ],
+   "proofs": [
+    {
+     "claim": "A score of 20 prints 1.",
+     "replace": [
+      [
+       "score = 12",
+       "score = 20"
+      ]
+     ],
+     "expected": "1"
+    },
+    {
+     "claim": "The fix gives 5 for 12.",
+     "replace": [
+      [
+       "score > 5",
+       "score > 5 && score <= 10"
+      ]
+     ],
+     "expected": "5"
+    },
+    {
+     "claim": "The fix gives 1 for 8.",
+     "replace": [
+      [
+       "score > 5",
+       "score > 5 && score <= 10"
+      ],
+      [
+       "score = 12",
+       "score = 8"
+      ]
+     ],
+     "expected": "1"
+    }
+   ],
+   "followUp": {
+    "code": [
+     "int n = 6;",
+     "",
+     "if (n % 2 == 0)",
+     "{",
+     "    n += 1;",
+     "}",
+     "else if (n > 3)",
+     "{",
+     "    n *= 2;",
+     "}",
+     "",
+     "System.out.println(n);"
+    ],
+    "question": {
+     "id": "follow-up",
+     "type": "output-prediction",
+     "prompt": "What does this code print?",
+     "answer": {
+      "kind": "output",
+      "expected": "7",
+      "commonWrong": [
+       {
+        "text": "14",
+        "why": "`n` becomes 7, but the `else if` is skipped because the first condition was true."
+       },
+       {
+        "text": "12",
+        "why": "6 is even, so the first body runs and the second is skipped."
+       }
+      ]
+     },
+     "explanation": "6 is even, so 1 is added. The rest of the chain is skipped, even though 7 > 3."
+    }
+   }
+  },
+  {
+   "id": "new-highs",
+   "status": "draft",
+   "level": 2,
+   "title": "Watching the highest temperature",
+   "topics": [
+    "4.4",
+    "4.5"
+   ],
+   "trap": "Only a value greater than every earlier one counts as a new high. An equal value doesn't.",
+   "code": [
+    "int[] temps = {5, 3, 8, 8, 9};",
+    "int high = temps[0];",
+    "int changes = 0;",
+    "",
+    "for (int i = 1; i < temps.length; i++)",
+    "{",
+    "    if (temps[i] > high)",
+    "    {",
+    "        high = temps[i];",
+    "        changes++;",
+    "    }",
+    "}"
+   ],
+   "takeaway": "Compare each value with the highest so far, not with the value just before it.",
+   "questions": [
+    {
+     "id": "count",
+     "type": "code-tracing",
+     "prompt": "What is the value of `changes` when the loop ends?",
+     "input": "changes",
+     "answer": {
+      "kind": "value",
+      "expected": "2",
+      "commonWrong": [
+       {
+        "text": "3",
+        "why": "Two likely causes: the second 8 is equal to `high`, not greater, and the starting 5 is never counted."
+       },
+       {
+        "text": "4",
+        "why": "The loop runs four times, but the `if` is true only twice."
+       }
+      ]
+     },
+     "explanation": "The first 8 beats 5, and 9 beats 8. The 3 is lower than `high`, and the second 8 is only equal to it.",
+     "deeper": {
+      "prompt": "Suppose `>` were changed to `>=`. What would `changes` be when the loop ends?",
+      "input": "changes",
+      "answer": {
+       "kind": "value",
+       "expected": "3",
+       "commonWrong": [
+        {
+         "text": "2",
+         "why": "The second 8 is equal to `high`, so `>=` counts it."
+        },
+        {
+         "text": "4",
+         "why": "3 is still lower than 5, so it isn't counted."
+        }
+       ]
+      },
+      "explanation": "The second 8 would count as well, because 8 >= 8 is true.",
+      "check": {
+       "replace": [
+        [
+         "temps[i] > high",
+         "temps[i] >= high"
+        ]
+       ]
+      }
+     }
+    },
+    {
+     "id": "meaning",
+     "type": "algorithm-recognition",
+     "prompt": "What does `changes` count? Answer in one sentence.",
+     "answer": {
+      "kind": "explain",
+      "model": "It counts how many temperatures were higher than every temperature before them.",
+      "lookFor": [
+       "Did you compare each temperature with all the earlier ones?"
+      ],
+      "slips": [
+       {
+        "says": "How often the temperature goes up.",
+        "why": "In {5, 1, 2}, it goes up once, from 1 to 2, but `changes` stays 0 because 2 is lower than 5."
+       },
+       {
+        "says": "The highest temperature.",
+        "why": "That is `high`. `changes` counts how often `high` was replaced."
+       }
+      ]
+     },
+     "deeper": {
+      "prompt": "Suppose `temps` were `{4, 6, 5, 7}`. What would `changes` be when the loop ends?",
+      "input": "changes",
+      "answer": {
+       "kind": "value",
+       "expected": "2",
+       "commonWrong": [
+        {
+         "text": "3",
+         "why": "The first value, 4, is the starting point. It isn't counted."
+        },
+        {
+         "text": "1",
+         "why": "Both 6 and 7 are higher than everything before them."
+        }
+       ]
+      },
+      "explanation": "6 beats 4, and 7 beats 6. The 5 is lower than 6, so it doesn't count.",
+      "check": {
+       "replace": [
+        [
+         "{5, 3, 8, 8, 9}",
+         "{4, 6, 5, 7}"
+        ]
+       ]
+      }
+     }
+    },
+    {
+     "id": "table",
+     "type": "code-tracing",
+     "change": [
+      [
+       "{5, 3, 8, 8, 9}",
+       "{4, 2, 7, 7}"
+      ],
+      [
+       "        changes++;\n    }",
+       "        changes++;\n    }\n    // checkpoint"
+      ]
+     ],
+     "prompt": "Fill in the table with the values each time the code reaches `// checkpoint`. Use one row for each pass of the loop.",
+     "answer": {
+      "kind": "trace",
+      "columns": [
+       "i",
+       "high"
+      ],
+      "rows": [
+       [
+        "1",
+        "4"
+       ],
+       [
+        "2",
+        "7"
+       ],
+       [
+        "3",
+        "7"
+       ]
+      ],
+      "commonWrong": [
+       {
+        "rows": [
+         [
+          "2",
+          "7"
+         ]
+        ],
+        "why": "You listed only the pass that changed `high`. The checkpoint is outside the `if`, so the code reaches it on every pass."
+       },
+       {
+        "rows": [
+         [
+          "0",
+          "4"
+         ],
+         [
+          "1",
+          "4"
+         ],
+         [
+          "2",
+          "7"
+         ],
+         [
+          "3",
+          "7"
+         ]
+        ],
+        "why": "Your values are right, but the loop starts at 1, so there is no pass for `i = 0`."
+       }
+      ]
+     },
+     "explanation": "The loop runs three times. `high` changes only when `i` is 2, because 7 is greater than 4.",
+     "deeper": {
+      "prompt": "The checkpoint is after the `if`, not inside it. Suppose it were inside, right after `changes++;`. How many times would the code reach it?",
+      "answer": {
+       "kind": "value",
+       "expected": "1",
+       "commonWrong": [
+        {
+         "text": "3",
+         "why": "The body of the `if` runs only when the condition is true."
+        },
+        {
+         "text": "2",
+         "why": "The second 7 is equal to `high`, not greater."
+        }
+       ]
+      },
+      "explanation": "The condition is true only once, when the first 7 is compared with 4.",
+      "check": {
+       "run": "System.out.print(changes);"
+      }
+     }
+    }
+   ],
+   "proofs": [
+    {
+     "claim": "In {5, 1, 2}, changes stays 0.",
+     "replace": [
+      [
+       "{5, 3, 8, 8, 9}",
+       "{5, 1, 2}"
+      ]
+     ],
+     "run": "System.out.print(changes);",
+     "expected": "0"
+    }
+   ],
+   "followUp": {
+    "code": [
+     "int[] times = {9, 7, 7, 8, 6};",
+     "int best = times[0];",
+     "int records = 0;",
+     "",
+     "for (int time : times)",
+     "{",
+     "    if (time < best)",
+     "    {",
+     "        best = time;",
+     "        records++;",
+     "    }",
+     "}"
+    ],
+    "question": {
+     "id": "follow-up",
+     "type": "code-tracing",
+     "prompt": "What is the value of `records` when the loop ends?",
+     "input": "records",
+     "answer": {
+      "kind": "value",
+      "expected": "2",
+      "commonWrong": [
+       {
+        "text": "3",
+        "why": "The second 7 is equal to `best`, not less, so it doesn't count. Neither does the 9 at the start."
+       },
+       {
+        "text": "1",
+        "why": "Both the first 7 and the 6 are lower than everything before them."
+       }
+      ]
+     },
+     "explanation": "The first 7 beats 9, and 6 beats 7. The second 7 only equals `best`, and 8 is higher."
+    }
+   }
+  }
+ ]
 }

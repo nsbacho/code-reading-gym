@@ -6,6 +6,7 @@ export type Verdict = "correct" | "partly" | "missed";
 export type Answer =
   | { kind: "explain"; text: string }
   | { kind: "output"; text: string }
+  | { kind: "value"; text: string; error: boolean }
   | { kind: "cases"; rows: { text: string; error: boolean }[] }
   | { kind: "trace"; rows: string[][] };
 
@@ -13,6 +14,7 @@ export function emptyAnswer(key: AnswerKey): Answer {
   switch (key.kind) {
     case "cases": return { kind: "cases", rows: key.rows.map(() => ({ text: "", error: false })) };
     case "trace": return { kind: "trace", rows: [key.columns.map(() => "")] };
+    case "value": return { kind: "value", text: "", error: false };
     default: return { kind: key.kind, text: "" };
   }
 }
@@ -22,6 +24,7 @@ export function isIncomplete(answer: Answer): boolean {
   switch (answer.kind) {
     case "cases": return answer.rows.some((r) => !r.error && r.text.trim() === "");
     case "trace": return answer.rows.every((r) => r.every((c) => c.trim() === ""));
+    case "value": return !answer.error && answer.text.trim() === "";
     default: return answer.text.trim() === "";
   }
 }
@@ -46,7 +49,7 @@ export function sameValue(entered: string, expected: string): boolean {
 
 const saysError = (text: string) => /^(an?\s+)?(error|exception|throws|\w*exception|runtime error)\b/i.test(text.trim());
 
-export function caseIsRight(row: CaseRow, entered: { text: string; error: boolean } | undefined): boolean {
+export function caseIsRight(row: Pick<CaseRow, "expected" | "throws">, entered: { text: string; error: boolean } | undefined): boolean {
   if (!entered) return false;
   const error = entered.error || saysError(entered.text);
   return row.throws !== undefined ? error : !error && sameValue(entered.text, row.expected!);
@@ -75,6 +78,12 @@ export function mark(key: AnswerKey, answer: Answer): Marked {
   if (key.kind === "cases" && answer.kind === "cases") {
     const right = key.rows.filter((row, i) => caseIsRight(row, answer.rows[i])).length;
     return { verdict: right === key.rows.length ? "correct" : right > 0 ? "partly" : "missed" };
+  }
+  if (key.kind === "value" && answer.kind === "value") {
+    if (caseIsRight(key, answer)) return { verdict: "correct" };
+    const error = answer.error || saysError(answer.text);
+    const known = key.commonWrong.find((w) => (error ? w.error : w.text !== undefined && sameValue(answer.text, w.text)));
+    return known ? { verdict: "missed", note: known.why } : { verdict: "missed" };
   }
   if (key.kind === "output" && answer.kind === "output") {
     if (sameOutput(answer.text, key.expected)) return { verdict: "correct" };

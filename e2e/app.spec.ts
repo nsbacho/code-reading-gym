@@ -1,36 +1,33 @@
 import { readFileSync } from "node:fs";
 import { expect, type Page, test } from "@playwright/test";
 
-const { exercises } = JSON.parse(readFileSync("content/java/level-2.json", "utf8"));
+const { snippets } = JSON.parse(readFileSync("content/java/level-2.json", "utf8"));
+const archive = JSON.parse(readFileSync("content/archive/level-2-first-version.json", "utf8")).exercises;
+const find = (snippet: string, id: string) => snippets.find((s: any) => s.id === snippet).questions.find((q: any) => q.id === id);
 
-/** Fills in every question on the screen from the answer key, or leaves the form blank. */
-async function answer(page: Page, questions: any[], right: boolean) {
+/** Fills in the question on the screen from the answer key, or leaves it blank. */
+async function answer(page: Page, question: any, right: boolean) {
+  const item = page.locator(".questions > li");
+  await expect(item).toHaveCount(1);
+  const key = question.answer;
   if (right) {
-    for (const [i, q] of questions.entries()) {
-      const item = page.locator(".questions > li").nth(i);
-      const key = q.answer;
-      if (key.kind === "explain") await item.getByRole("textbox").fill(key.model);
-      if (key.kind === "output") await item.getByRole("textbox").fill(key.expected);
-      if (key.kind === "cases") {
-        for (const [r, row] of key.rows.entries()) {
-          const entry = item.locator(".cases li").nth(r);
-          if (row.throws) await entry.getByRole("button").click();
-          else await entry.getByRole("textbox").fill(row.expected);
-        }
-      }
-      if (key.kind === "trace") {
-        for (const [r, row] of key.rows.entries()) {
-          if (r > 0) await item.getByRole("button", { name: "Add row" }).click();
-          for (const [c, cell] of row.entries()) await item.getByLabel(`${key.columns[c]}, row ${r + 1}`, { exact: true }).fill(cell);
-        }
+    if (key.kind === "explain") await item.getByRole("textbox").fill(key.model);
+    if (key.kind === "output") await item.getByRole("textbox").fill(key.expected);
+    if (key.kind === "value") {
+      if (key.throws) await item.getByRole("button", { name: "Error" }).click();
+      else await item.getByRole("textbox").fill(key.expected);
+    }
+    if (key.kind === "trace") {
+      for (const [r, row] of key.rows.entries()) {
+        if (r > 0) await item.getByRole("button", { name: "Add row" }).click();
+        for (const [c, cell] of row.entries()) await item.getByLabel(`${key.columns[c]}, row ${r + 1}`, { exact: true }).fill(cell);
       }
     }
   }
-  await page.getByRole("button", { name: "Submit answers" }).click();
-  if (!right) await page.getByRole("button", { name: "Submit anyway" }).click();
+  await page.getByRole("button", { name: "Check my answer" }).click();
+  if (!right) await page.getByRole("button", { name: "Check it anyway" }).click();
   await expect(page.getByRole("heading", { name: "Takeaway" })).toBeVisible();
-  const choice = right ? "Correct" : "Missed it";
-  for (const button of await page.locator(".rate").getByRole("button", { name: choice, exact: true }).all()) await button.click();
+  if (key.kind === "explain") await page.locator(".rate").getByRole("button", { name: right ? "Correct" : "Missed it", exact: true }).click();
 }
 
 const noSidewaysScroll = async (page: Page) =>
@@ -40,57 +37,123 @@ test.beforeEach(async ({ page }) => {
   page.on("pageerror", (error) => { throw error; });
 });
 
-test("a whole round, from the first exercise to the summary", async ({ page }) => {
+test("three rounds, with the code coming back and changing", async ({ page }) => {
+  test.setTimeout(90_000);
   await page.goto("/");
-  await page.getByRole("button", { name: /^Practice/ }).click();
-  for (const [i, exercise] of exercises.entries()) {
-    await expect(page.getByRole("heading", { level: 1, name: exercise.title })).toBeVisible();
-    await noSidewaysScroll(page);
-    await answer(page, exercise.questions, i !== 2);
-    await noSidewaysScroll(page);
-    await page.getByRole("button", { name: i === 7 ? "See how the round went" : "Next exercise" }).click();
+  for (let round = 0; round < 3; round++) {
+    await page.getByRole("button", { name: "Start the round" }).click();
+    for (let i = 0; i < 8; i++) {
+      const snippet = snippets[(round * 3 + i) % 8];
+      const question = snippet.questions[round];
+      await expect(page.getByRole("heading", { level: 1, name: snippet.title })).toBeVisible();
+      await expect(page.getByText("Something is different this time.")).toHaveCount(question.change ? 1 : 0);
+      await noSidewaysScroll(page);
+      for (const box of await page.locator(".code").all()) expect(await box.evaluate((b) => b.scrollWidth - b.clientWidth)).toBeLessThanOrEqual(0);
+      await answer(page, question, i !== 2);
+      await noSidewaysScroll(page);
+      await page.getByRole("button", { name: i === 7 ? "See how the round went" : "Next question" }).click();
+    }
+    await expect(page.getByRole("heading", { name: "7 of 8 correct" })).toBeVisible();
+    await page.getByRole("button", { name: "Back to start" }).click();
   }
-  await expect(page.getByRole("heading", { name: "7 of 8 fully correct" })).toBeVisible();
+  await expect(page.getByText("You've answered every level 2 question.")).toBeVisible();
 });
 
-test("a missed exercise comes back the next day and clears", async ({ page }) => {
+test("every Go deeper question works, and is optional", async ({ page }) => {
+  test.setTimeout(90_000);
+  for (const snippet of snippets) {
+    for (const question of snippet.questions) {
+      await page.goto(`/#/do/${snippet.id}.${question.id}/main`);
+      await answer(page, question, true);
+      await expect(page.getByRole("button", { name: /Next question|See how the round went|Back to start/ })).toBeVisible();
+      await page.getByRole("button", { name: "Go deeper with this code" }).click();
+      await answer(page, question.deeper, true);
+      await noSidewaysScroll(page);
+      await expect(page.getByRole("button", { name: "Go deeper with this code" })).toHaveCount(0);
+    }
+  }
+});
+
+test("a missed question comes back the next day and clears", async ({ page }) => {
   await page.clock.setFixedTime(new Date(2027, 0, 4, 20));
-  const [exercise] = exercises;
-  await page.goto(`/#/do/${exercise.id}/main`);
-  await answer(page, exercise.questions, false);
+  const [snippet] = snippets;
+  await page.goto(`/#/do/${snippet.id}.${snippet.questions[0].id}/main`);
+  await answer(page, snippet.questions[0], false);
   await expect(page.getByText(/follow-up with different code will be ready/)).toBeVisible();
   await page.goto("/#/");
   await expect(page.getByRole("button", { name: "Try a follow-up" })).toHaveCount(0);
   await page.clock.setFixedTime(new Date(2027, 0, 5, 7));
   await page.reload();
   await page.getByRole("button", { name: "Try a follow-up" }).click();
-  await answer(page, exercise.followUp.questions, true);
+  await answer(page, snippet.followUp.question, true);
   await expect(page.getByText("That clears it from your Mistakes list.")).toBeVisible();
 });
 
+test("progress from the first version of the app is kept", async ({ page }) => {
+  await page.clock.setFixedTime(new Date(2027, 0, 5, 7));
+  const rating = (verdict: string, by: string) => ({ verdict, by, at: "2027-01-04T10:00:00.000Z" });
+  const saved = {
+    version: 1, level: null,
+    attempts: [
+      {
+        id: "old-1", exerciseId: "branch-order", part: "main", submittedAt: "2027-01-04T10:00:00.000Z",
+        answers: { output: { kind: "output", text: "7 4" }, branches: { kind: "output", text: "2 1 3" }, order: { kind: "explain", text: "My old words" } },
+        ratings: { output: rating("missed", "app"), branches: rating("correct", "app"), order: rating("correct", "self") },
+      },
+      {
+        id: "old-2", exerciseId: "new-highs", part: "main", submittedAt: "2027-01-04T10:05:00.000Z",
+        answers: { trace: { kind: "trace", rows: [["1", "5", "0"]] }, purpose: { kind: "explain", text: "Not rated yet" }, equal: { kind: "output", text: "9 3" } },
+        ratings: { trace: rating("missed", "app"), equal: rating("correct", "app") },
+      },
+    ],
+    drafts: { "account-update/main": { output: { kind: "output", text: "30" } } },
+    flags: [{ id: "f", exerciseId: "branch-order", part: "main", note: "Confusing", at: "2027-01-04T10:00:00.000Z" }],
+  };
+  await page.addInitScript((text) => { if (!localStorage.getItem("code-reading-gym/progress")) localStorage.setItem("code-reading-gym/progress", text); }, JSON.stringify(saved));
+  await page.goto("/");
+  await page.getByRole("button", { name: "Continue" }).click();
+  await expect(page.getByText("Not rated yet")).toBeVisible();
+  await page.locator(".rate").getByRole("button", { name: "Correct", exact: true }).click();
+  await page.goto("/#/past");
+  await page.getByRole("link", { name: archive[0].title }).click();
+  await expect(page.getByText("My old words")).toBeVisible();
+  await expect(page.locator(".questions > li")).toHaveCount(3);
+  await page.goto("/#/flags");
+  await expect(page.getByText(archive[0].title)).toBeVisible();
+  await page.goto("/#/mistakes");
+  await expect(page.getByRole("button", { name: "Try follow-up" })).toHaveCount(2);
+  await page.goto("/#/");
+  await expect(page.getByRole("button", { name: "Start the round" })).toBeVisible();
+  const after = await page.evaluate(() => JSON.parse(localStorage.getItem("code-reading-gym/progress")!));
+  expect(after.attempts).toHaveLength(2);
+  expect(after.attempts[0]).toEqual(saved.attempts[0]);
+});
+
 test("drafts and unrated answers survive closing the app", async ({ page }) => {
-  const [exercise] = exercises;
-  await page.goto(`/#/do/${exercise.id}/main`);
-  await page.getByRole("textbox").first().fill("7 4");
+  const question = find("shared-pairs", "call");
+  await page.goto("/#/do/shared-pairs.call/main");
+  await page.getByRole("textbox").fill("0");
   await page.reload();
-  await expect(page.getByRole("textbox").first()).toHaveValue("7 4");
-  await page.getByRole("button", { name: "Submit answers" }).click();
-  await page.getByRole("button", { name: "Submit anyway" }).click();
-  await expect(page.getByText(exercise.questions[0].answer.commonWrong[0].why)).toBeVisible();
+  await expect(page.getByRole("textbox")).toHaveValue("0");
+  await page.getByRole("button", { name: "Check my answer" }).click();
+  await expect(page.locator(".note")).toHaveText(question.answer.commonWrong[0].why.replaceAll("`", ""));
+  await page.goto("/#/do/shared-pairs.purpose/main");
+  await page.getByRole("textbox").fill("It counts equal pairs.");
+  await page.getByRole("button", { name: "Check my answer" }).click();
   await page.goto("/#/");
   await page.reload();
   await page.getByRole("button", { name: "Continue" }).click();
-  await expect(page.getByText(/^Rate \d written answer/)).toBeVisible();
+  await expect(page.getByText("Rate your answer to finish.")).toBeVisible();
 });
 
 test("copying for a chat, and flagging a problem", async ({ page, context }) => {
   await context.grantPermissions(["clipboard-read", "clipboard-write"]);
-  const exercise = exercises[1];
-  await page.goto(`/#/do/${exercise.id}/main`);
-  await answer(page, exercise.questions, true);
+  const question = find("trim-ends", "two-letters");
+  await page.goto("/#/do/trim-ends.two-letters/main");
+  await answer(page, question, true);
   await page.getByRole("button", { name: "Copy for chat" }).click();
   await expect(page.getByRole("button", { name: "Copied" })).toBeVisible();
-  expect(await page.evaluate(() => navigator.clipboard.readText())).toContain(exercise.questions[1].prompt);
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toContain(question.prompt);
   await page.getByRole("button", { name: "Flag a problem" }).click();
   await page.getByLabel("What's wrong or confusing?").fill("Unclear prompt");
   await page.getByRole("button", { name: "Save flag" }).click();
@@ -98,13 +161,14 @@ test("copying for a chat, and flagging a problem", async ({ page, context }) => 
   await expect(page.getByText("Unclear prompt")).toBeVisible();
 });
 
-test("the code can be brought back while answering", async ({ page, isMobile }) => {
-  test.skip(!isMobile, "On a wide screen the code stays beside the questions.");
-  await page.goto(`/#/do/${exercises[2].id}/main`);
-  await page.getByRole("button", { name: "Submit answers" }).scrollIntoViewIfNeeded();
+test("the code can be brought back while reading the feedback", async ({ page, isMobile }) => {
+  test.skip(!isMobile, "On a wide screen the code stays beside the question.");
+  await page.goto("/#/do/shared-pairs.purpose/main");
+  await answer(page, find("shared-pairs", "purpose"), true);
+  await page.getByRole("button", { name: "Flag a problem" }).scrollIntoViewIfNeeded();
   await page.getByRole("button", { name: "Show code" }).click();
   await expect(page.getByRole("dialog").getByLabel("Java code")).toBeVisible();
-  await page.getByRole("button", { name: "Back to questions" }).click();
+  await page.getByRole("button", { name: "Back to the question" }).click();
   await expect(page.getByRole("dialog")).toBeHidden();
 });
 
@@ -116,7 +180,7 @@ test("the app opens with no connection", async ({ page, context }) => {
   });
   await context.setOffline(true);
   await page.reload();
-  await page.getByRole("button", { name: /^Practice/ }).click();
-  await expect(page.getByRole("heading", { level: 1, name: exercises[0].title })).toBeVisible();
+  await page.getByRole("button", { name: "Start the round" }).click();
+  await expect(page.getByRole("heading", { level: 1, name: snippets[0].title })).toBeVisible();
   expect(await page.evaluate(() => document.fonts.check('16px "JetBrains Mono Variable"'))).toBe(true);
 });

@@ -1,60 +1,74 @@
-# Exercise format (draft 5)
+# Exercise format (draft 6)
 
-Exercises live in JSON files in `content/java/`. The app shows them, and `tools/check.mjs` proves their answers by running the Java. The format can still change while the first exercises are being tested.
+Code snippets and their questions live in JSON files in `content/java/`. The app shows them, and `tools/check.mjs` proves their answers by running the Java. `content/java/level-2.json` is the reference example.
 
-`content/java/level-2.json` is the reference example. It uses every answer kind.
+The app asks one question at a time. Round 1 asks each snippet's first question, round 2 its second, and so on. After the feedback, the learner can choose one more question about the same code, "Go deeper".
 
-## One exercise
+## One snippet
 
 | Field | What it holds |
 | --- | --- |
 | `id` | A short name that never changes, because saved progress uses it |
 | `status` | `draft` or `ready` |
-| `type` | One of the eight types below |
 | `level` | 1 to 5 |
 | `title` | Shown above the code. It must not give away an answer |
 | `topics` | AP CSA topic numbers, such as `4.5` |
-| `trap` | The one misreading the exercise is built around. Not shown before answering |
+| `trap` | The one misreading the snippet is built around. Never shown |
 | `intro` (optional) | What the code is meant to do, or a precondition |
 | `code` | The code, as a list of lines |
-| `usage` (optional) | Client code shown below `code`, as a list of lines |
-| `questions` | Two to four questions, all shown with the code and submitted together |
-| `picture` (optional) | A plain-text diagram shown after answering, as a list of lines |
+| `usage` (optional) | Code that uses it, shown below `code`, as a list of lines |
 | `takeaway` | One sentence to remember |
+| `questions` | Two or more questions, in the order of the rounds |
+| `followUp` | Different code that sets the same trap, with one `question`. It comes back the day after a miss |
 | `proofs` (optional) | Claims made in the feedback, checked by running them. Never shown |
-| `followUp` | Different code that sets the same trap. It has its own `code`, `questions`, and optional `intro`, `usage` and `proofs` |
-
-The types are `output-prediction`, `code-tracing`, `references`, `algorithm-recognition`, `summarizing`, `logical-error`, `edge-cases` and `comparing-solutions`.
 
 ## One question
 
-Each question has an `id`, a `prompt` and an `answer`. `output` and `trace` questions also need an `explanation`.
+| Field | What it holds |
+| --- | --- |
+| `id` | A short name that never changes. It can't be `follow-up` |
+| `type` | `output-prediction`, `code-tracing`, `references`, `algorithm-recognition`, `summarizing`, `logical-error`, `edge-cases` or `comparing-solutions` |
+| `change` (optional) | Pairs of old and new text that change the code for this question. Each old text must appear exactly once |
+| `intro` (optional) | Replaces the snippet's `intro` |
+| `prompt` | The question. Put code in backticks |
+| `input` (optional) | A Java expression shown below the prompt, such as a call |
+| `answer` | One of the kinds below |
+| `explanation` | Needed for every kind except `explain` |
+| `picture` (optional) | A plain-text diagram shown after answering |
+| `deeper` | One more question about the same code, with its own `prompt`, `answer` and so on |
 
 | Answer `kind` | Fields | Marked by |
 | --- | --- | --- |
-| `cases` | `rows`, each with an `input`, a `why`, and either `expected` or `throws` | The app |
-| `output` | `expected` and `commonWrong`, a list of `text` and `why` | The app |
+| `value` | `expected` or `throws`, and `commonWrong`, a list of `why` with `text` or `error: true` | The app |
+| `output` | `expected` and `commonWrong`, a list of `text` and `why`. Spacing must match | The app |
 | `trace` | `columns`, `rows` and `commonWrong`, a list of `rows` and `why` | The app |
 | `explain` | `model`, `lookFor` and `slips`, a list of `says` and `why` | The learner, and later an AI |
 
+- `canError: true` shows an Error button beside a `value` answer. Use it on some questions whose answer isn't an error too, so that the button doesn't give the answer away.
+- `throws` is the exact Java exception name.
 - `lookFor` holds yes-or-no questions the learner asks about their own answer. "Yes" always means the answer is good.
 - `slips` holds likely misreadings. Give a counterexample wherever there is one.
-- `throws` is the exact Java exception name.
 - A trace needs exactly one `// checkpoint` line, placed where a row should be recorded.
 
 ## How answers are proved
 
-- `cases` rows print their `input`. To set something up first, give the question a `check` with a `run` statement, and write `INPUT` where the row's input goes.
-- `output` answers are compared with what the code prints.
-- For "what if this line changed?" questions, `check.replace` lists pairs of old and new text. The old text must appear exactly once.
+- A `value` answer prints its `input` after the `usage` code. To print something else, give the question a `check` with a `run` statement.
+- An `output` answer is compared with what the code prints.
+- For "suppose this line changed" questions, `check.replace` works like `change`, but the learner doesn't see it.
 - `proofs` work the same way: a `claim`, an optional `replace` and `run`, and the `expected` output. Set `useUsage` to true to include the `usage` code.
 
 The checker can't judge written answers, wording or level. A person has to do that.
 
 ## Writing rules
 
+- Ask for one specific thing. If a prompt says "and", it is probably two questions.
+- Say what form the answer takes when it isn't obvious, such as "in one sentence".
+- Keep the code to about 20 lines of at most 44 characters, so that it fits on a phone without scrolling sideways.
+- Build the snippet around one trap. Choose inputs for which the misreading gives a different answer from the correct one.
+- Make each question need a fresh reading. If memory of the last round is enough to answer it, change the code.
+- Don't let an earlier question's feedback give away a later one.
 - Stay within AP CSA. No `long`, `char` or `float`, no `++x`, no `++` inside an index, no inheritance, only rectangular 2D arrays, and no writing recursion.
-- Build each exercise around one trap. Choose inputs for which the misreading gives a different answer from the correct one.
-- Include an empty or smallest input where the code allows one.
-- When asking for output, also ask a question that checks the reasoning.
-- All of an exercise's questions are on screen together, so don't let one question's wording answer another.
+
+## The archive
+
+`content/archive/` holds exercises from the first version of the app, in the older draft 5 format. The app uses them only to show answers saved back then. Don't edit or remove them.

@@ -30,6 +30,17 @@ export function AnswerForm({ answerKey: key, answer, labelledBy, onChange }: Pro
       </ul>
     );
   }
+  if (key.kind === "value" && answer.kind === "value") {
+    return (
+      <span className="case-entry">
+        <input {...plain} className="mono" aria-labelledby={labelledBy} disabled={answer.error}
+          value={answer.error ? "" : answer.text} placeholder={answer.error ? "causes an error" : ""}
+          onChange={(e) => onChange({ ...answer, text: e.target.value })} />
+        {key.canError && <button type="button" className="toggle" aria-pressed={answer.error}
+          onClick={() => onChange({ ...answer, error: !answer.error })}>Error</button>}
+      </span>
+    );
+  }
   if (key.kind === "trace" && answer.kind === "trace") {
     const setCell = (r: number, c: number, value: string) =>
       onChange({ kind: "trace", rows: answer.rows.map((row, i) => (i === r ? row.map((cell, j) => (j === c ? value : cell)) : row)) });
