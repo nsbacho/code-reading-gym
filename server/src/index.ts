@@ -1,7 +1,7 @@
 // A small private server that asks an AI about written answers. It keeps the AI key out of the app.
 import { findItem, type PartName } from "../../src/content";
 import { type FeedbackRequest, isAiReply, MAX_ANSWER } from "../../src/feedback";
-import { askModel, type Settings } from "./gemini";
+import { AiProblem, askModel, type Settings } from "./gemini";
 import { fillTemplate, INSTRUCTIONS, REPLY_FORM } from "./prompt";
 
 export interface Env extends Settings {
@@ -37,7 +37,7 @@ async function answer(request: Request, env: Env): Promise<{ status: number; bod
   const problem = (status: number, error: string) => ({ status, body: { error } });
   if (new URL(request.url).pathname !== "/feedback") return problem(404, "Not found");
   if (request.method !== "POST") return problem(405, "Use POST");
-  if (!env.PASSCODE || !env.AI_KEY) return problem(503, "The server isn't set up yet");
+  if (!env.PASSCODE || !env.AI_KEY) return problem(503, "The AI feedback server is missing its key or passcode.");
   // One shared limit also slows down anyone guessing passcodes.
   if (!(await env.LIMIT.limit({ key: "everyone" })).success) return problem(429, "Too many requests");
   if (!(await samePasscode(readPasscode(request), env.PASSCODE))) return problem(401, "Wrong passcode");
@@ -53,8 +53,8 @@ async function answer(request: Request, env: Env): Promise<{ status: number; bod
     return { status: 200, body: { verdict, right, fix, counterexample } };
   } catch (error) {
     // The log holds the reason, never the learner's answer.
-    console.error(error instanceof Error ? error.message : "Unknown problem");
-    return problem(502, "The AI couldn't answer");
+    console.error(error instanceof Error ? error.message : "Unknown problem", error instanceof AiProblem ? error.detail : "");
+    return problem(502, error instanceof AiProblem ? error.message : "The AI couldn't answer.");
   }
 }
 

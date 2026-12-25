@@ -49,7 +49,11 @@ export async function askForFeedback(request: FeedbackRequest): Promise<AiReply>
   } catch {
     throw new Error("The AI couldn't be reached. You may be offline.");
   }
-  if (!response.ok) throw new Error(PROBLEMS[response.status] ?? "The AI couldn't check this answer.");
+  if (!response.ok) {
+    const { error } = await response.json().catch(() => ({})) as { error?: unknown };
+    const explained = response.status >= 502 && typeof error === "string" ? error : "The AI couldn't check this answer.";
+    throw new Error(PROBLEMS[response.status] ?? explained);
+  }
   const reply: unknown = await response.json().catch(() => null);
   if (!isAiReply(reply)) throw new Error("The AI's reply couldn't be read.");
   return reply;

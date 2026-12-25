@@ -63,7 +63,6 @@ describe("refuses without calling the AI", () => {
 });
 
 test.each<[string, () => Response]>([
-  ["an error", () => new Response("no credit", { status: 429 })],
   ["an unfinished reply", () => gemini("{", "MAX_TOKENS")],
   ["a refusal", () => Response.json({ promptFeedback: { blockReason: "SAFETY" } })],
   ["a reply in another form", () => gemini('{"verdict":"great"}')],
@@ -71,7 +70,21 @@ test.each<[string, () => Response]>([
   model.mockImplementation(async () => answer());
   const response = await send(asked);
   expect(response.status).toBe(502);
-  expect(await response.json()).toEqual({ error: "The AI couldn't answer" });
+  expect(await response.json()).toEqual({ error: "The AI couldn't answer." });
+});
+
+test.each<[number, string, string]>([
+  [400, "User location is not supported for the API use.", "Google doesn't accept requests from the server's location. (Error 400)"],
+  [400, "API key not valid. secret-detail", "Google didn't accept the server's AI key. (Error 400)"],
+  [402, "secret-detail", "Google says there is a problem with the AI credit or billing. (Error 402)"],
+  [429, "secret-detail", "Google says the AI limit is used up for now. (Error 429)"],
+  [503, "secret-detail", "Google's AI is too busy. Try again in a minute. (Error 503)"],
+  [404, "secret-detail", "Google didn't accept the request. (Error 404)"],
+])("explains error %i from Google in plain words", async (status, detail, error) => {
+  model.mockImplementation(async () => new Response(detail, { status }));
+  const response = await send(asked);
+  expect(response.status).toBe(502);
+  expect(await response.json()).toEqual({ error });
 });
 
 test("a learner's answer can't close its own tag", () => {

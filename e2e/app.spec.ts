@@ -238,3 +238,14 @@ test("when the AI can't be reached, the learner can rate the answer or try again
   await expect(page.getByText("Only positive numbers count.")).toBeVisible();
   await expect(page.locator(".badge")).toHaveText("Missed");
 });
+
+test("the app shows why the AI couldn't answer", async ({ page }) => {
+  await page.route("https://feedback.test/feedback", (route) => route.request().method() === "OPTIONS"
+    ? route.fulfill({ status: 204, headers: cors })
+    : route.fulfill({ status: 502, json: { error: "Google didn't accept the server's AI key. (Error 400)" }, headers: cors }));
+  await turnOnAi(page);
+  await page.goto(written);
+  await page.getByRole("textbox").fill("It gives the average.");
+  await page.getByRole("button", { name: "Check my answer" }).click();
+  await expect(page.getByText("Google didn't accept the server's AI key. (Error 400)")).toBeVisible();
+});
