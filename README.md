@@ -41,7 +41,7 @@ npm run test:app       # the app in a browser, at iPhone and iPad sizes
 
 ## AI feedback
 
-The app can ask an AI to check sentence answers. It is off until `VITE_FEEDBACK_SERVER` holds the feedback server's address when the app is built, and the learner enters the passcode.
+The app can ask an AI to check sentence answers. It uses the feedback server named in `.env.production`, and stays off until the learner enters the passcode.
 
 - `server/` is a Cloudflare Worker. It looks up the question, fills in the template in `server/src/prompt.ts`, and asks the AI for a reply in a fixed form.
 - Every push to `main` puts the server online through Cloudflare, using `wrangler.jsonc`.
