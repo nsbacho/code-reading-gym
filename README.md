@@ -45,7 +45,7 @@ The app can ask an AI to check sentence answers. It is off until `VITE_FEEDBACK_
 
 - `server/` is a Cloudflare Worker. It looks up the question, fills in the template in `server/src/prompt.ts`, and asks the AI for a reply in a fixed form.
 - `AI_KEY` and `PASSCODE` are secrets set in the Cloudflare dashboard. **Never put them in this repository.**
-- `AI_MODEL` in `server/wrangler.jsonc` chooses the model. `server/src/gemini.ts` is the only server file that knows which company is used. The app also names the company on its AI feedback screen.
+- `AI_MODEL` in `wrangler.jsonc` chooses the model. `server/src/gemini.ts` is the only server file that knows which company is used. The app also names the company on its AI feedback screen.
 - Google does not allow Gemini in apps that people under 18 are likely to use. **Change company before sharing AI feedback with students.**
 - `npm run test:ai` sends the answers in `server/samples.json` to the server and compares its verdicts with the expected ones. It uses paid credit. Run it after every change to the template or the model.
 
