@@ -326,7 +326,7 @@ function AiSettings() {
   const keep = (value: string) => { savePasscode(value); setPasscode(value); setOn(aiIsOn()); };
   return (
     <Page title="AI feedback">
-      <p>{on ? "AI feedback is on." : "AI feedback is off, so you rate sentence answers yourself."} When it's on, your sentence answers are sent to OpenAI to be checked. Don't put personal details in them. Everything else stays on this device.</p>
+      <p>{on ? "AI feedback is on." : "AI feedback is off, so you rate sentence answers yourself."} When it's on, your sentence answers are sent to Google's Gemini to be checked. Don't put personal details in them. Everything else stays on this device.</p>
       <form className="settings" onSubmit={(e) => { e.preventDefault(); keep(passcode.trim()); }}>
         <label>Passcode<input type="password" autoComplete="off" value={passcode} onChange={(e) => setPasscode(e.target.value)} /></label>
         <button type="submit" className="primary" disabled={passcode.trim() === ""}>{on ? "Save passcode" : "Turn on"}</button>

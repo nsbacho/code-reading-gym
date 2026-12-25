@@ -6,8 +6,8 @@ import server, { type Env } from "./index";
 import { fillTemplate, INSTRUCTIONS, REPLY_FORM } from "./prompt";
 
 const reply = { verdict: "partly", right: "You saw the average.", fix: "Only positive numbers count.", counterexample: "" };
-const openAi = (text: string, status = "completed") =>
-  Response.json({ status, output: [{ type: "reasoning" }, { type: "message", content: [{ type: "output_text", text }] }] });
+const gemini = (text: string, finishReason = "STOP") =>
+  Response.json({ candidates: [{ finishReason, content: { parts: [{ text: "Let me think.", thought: true }, { text }] } }] });
 const asked = { item: "filtered-average.purpose", part: "main", question: "purpose", answer: "The average" };
 let env: Env;
 let model: ReturnType<typeof vi.fn<typeof fetch>>;
@@ -19,7 +19,7 @@ const send = (body: unknown, passcode = "open sesame é", init: RequestInit = {}
 
 beforeEach(() => {
   env = { AI_KEY: "test-key", AI_MODEL: "test-model", PASSCODE: "open sesame é", APP_ORIGIN: "https://app.test", LIMIT: { limit: async () => ({ success: true }) } };
-  model = vi.fn<typeof fetch>(async () => openAi(JSON.stringify(reply)));
+  model = vi.fn<typeof fetch>(async () => gemini(JSON.stringify(reply)));
   vi.stubGlobal("fetch", model);
   vi.spyOn(console, "error").mockImplementation(() => {});
 });
@@ -32,10 +32,10 @@ test("fills in the template, asks for the fixed form and returns the reply", asy
   expect(await response.json()).toEqual(reply);
   const [url, init] = model.mock.calls[0]!;
   const sent = JSON.parse(init!.body as string);
-  expect(url).toBe("https://api.openai.com/v1/responses");
-  expect(sent).toMatchObject({ model: "test-model", instructions: INSTRUCTIONS, store: false, text: { format: { strict: true, schema: REPLY_FORM } } });
+  expect(url).toBe("https://generativelanguage.googleapis.com/v1beta/models/test-model:generateContent");
+  expect(sent).toMatchObject({ systemInstruction: { parts: [{ text: INSTRUCTIONS }] }, store: false, generationConfig: { responseFormat: { text: { mimeType: "APPLICATION_JSON", schema: REPLY_FORM } } } });
   const item = findItem(asked.item, "main")!;
-  for (const piece of [item.code[0]!, item.questions[0]!.prompt, "<learner_answer>\nThe average\n</learner_answer>"]) expect(sent.input).toContain(piece);
+  for (const piece of [item.code[0]!, item.questions[0]!.prompt, "<learner_answer>\nThe average\n</learner_answer>"]) expect(sent.contents[0].parts[0].text).toContain(piece);
 });
 
 describe("refuses without calling the AI", () => {
@@ -64,9 +64,9 @@ describe("refuses without calling the AI", () => {
 
 test.each<[string, () => Response]>([
   ["an error", () => new Response("no credit", { status: 429 })],
-  ["an unfinished reply", () => openAi("{", "incomplete")],
-  ["a refusal", () => Response.json({ status: "completed", output: [{ type: "message", content: [{ type: "refusal" }] }] })],
-  ["a reply in another form", () => openAi('{"verdict":"great"}')],
+  ["an unfinished reply", () => gemini("{", "MAX_TOKENS")],
+  ["a refusal", () => Response.json({ promptFeedback: { blockReason: "SAFETY" } })],
+  ["a reply in another form", () => gemini('{"verdict":"great"}')],
 ])("reports a problem when the AI sends %s, without revealing details", async (_name, answer) => {
   model.mockImplementation(async () => answer());
   const response = await send(asked);

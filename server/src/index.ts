@@ -1,7 +1,7 @@
 // A small private server that asks an AI about written answers. It keeps the AI key out of the app.
 import { findItem, type PartName } from "../../src/content";
 import { type FeedbackRequest, isAiReply, MAX_ANSWER } from "../../src/feedback";
-import { askModel, type Settings } from "./openai";
+import { askModel, type Settings } from "./gemini";
 import { fillTemplate, INSTRUCTIONS, REPLY_FORM } from "./prompt";
 
 export interface Env extends Settings {
