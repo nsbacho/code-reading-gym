@@ -1,0 +1,60 @@
+import { useEffect, useRef, useState } from "react";
+import type { Part } from "./content";
+
+const TOKEN = /(\/\/.*)|("(?:\\.|[^"\\])*")|\b(public|private|static|class|void|int|double|boolean|new|return|if|else|for|while|true|false|null|this)\b|\b([A-Z]\w*)\b|\b(\d+(?:\.\d+)?)\b/g;
+const KINDS = ["comment", "string", "keyword", "type", "number"];
+
+function Line({ text }: { text: string }) {
+  const pieces = [];
+  let from = 0;
+  for (const match of text.matchAll(TOKEN)) {
+    if (match.index > from) pieces.push(text.slice(from, match.index));
+    const kind = KINDS[match.slice(1).findIndex((group) => group !== undefined)];
+    pieces.push(<span key={match.index} className={`t-${kind}`}>{match[0]}</span>);
+    from = match.index + match[0].length;
+  }
+  pieces.push(text.slice(from));
+  return <span className="line">{pieces}{"\n"}</span>;
+}
+
+const Lines = ({ lines, label }: { lines: string[]; label: string }) => (
+  <pre className="code" tabIndex={0} aria-label={label}><code>{lines.map((l, i) => <Line key={i} text={l} />)}</code></pre>
+);
+
+function Listing({ part }: { part: Part }) {
+  return (
+    <>
+      <Lines lines={part.code} label="Java code" />
+      {part.usage && <><p className="code-label">Code that uses it</p><Lines lines={part.usage} label="Code that uses it" /></>}
+    </>
+  );
+}
+
+/** The code for an exercise. Once most of it scrolls away, a button brings it back over the page. */
+export function CodePanel({ part }: { part: Part }) {
+  const panel = useRef<HTMLDivElement>(null);
+  const dialog = useRef<HTMLDialogElement>(null);
+  const [away, setAway] = useState(false);
+  useEffect(() => {
+    const look = () => {
+      const { top, bottom } = panel.current!.getBoundingClientRect();
+      setAway(top < 0 && bottom < innerHeight / 2);
+    };
+    look();
+    addEventListener("scroll", look, { passive: true });
+    addEventListener("resize", look);
+    return () => { removeEventListener("scroll", look); removeEventListener("resize", look); };
+  }, []);
+  return (
+    <>
+      <div className="code-panel" ref={panel}><Listing part={part} /></div>
+      {away && <button type="button" className="show-code" onClick={() => dialog.current!.showModal()}>Show code</button>}
+      <dialog ref={dialog} className="code-dialog" aria-label="Code" onClick={(e) => e.target === dialog.current && dialog.current!.close()}>
+        <div>
+          <button type="button" className="quiet" onClick={() => dialog.current!.close()}>Back to questions</button>
+          <Listing part={part} />
+        </div>
+      </dialog>
+    </>
+  );
+}

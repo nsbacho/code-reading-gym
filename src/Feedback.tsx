@@ -1,0 +1,92 @@
+import type { Question } from "./content";
+import { type Answer, caseIsRight, filledRows, mark, traceRowIsRight, type Verdict } from "./marking";
+import type { Rating } from "./progress";
+
+export const VERDICT_TEXT: Record<Verdict, string> = { correct: "Correct", partly: "Partly correct", missed: "Missed" };
+const CHOICES: [Verdict, string][] = [["correct", "Correct"], ["partly", "Partly"], ["missed", "Missed it"]];
+
+export const Badge = ({ verdict }: { verdict: Verdict }) => <span className={`badge ${verdict}`}>{VERDICT_TEXT[verdict]}</span>;
+
+function Trace({ columns, rows, marks }: { columns: string[]; rows: string[][]; marks?: string[][] }) {
+  return (
+    <table className="trace-shown">
+      <thead><tr>{columns.map((c) => <th key={c} scope="col"><code>{c}</code></th>)}{marks && <th scope="col">Matches</th>}</tr></thead>
+      <tbody>{rows.map((row, i) => (
+        <tr key={i}>{row.map((cell, j) => <td key={j}><code>{cell || " "}</code></td>)}
+          {marks && <td>{traceRowIsRight(marks[i], row) ? "yes" : "no"}</td>}</tr>
+      ))}</tbody>
+    </table>
+  );
+}
+
+const Mine = ({ text }: { text: string }) => text.trim() ? <p className="mine">{text}</p> : <p className="mine none">You left this blank.</p>;
+
+interface Props { question: Question; answer: Answer; rating: Rating | undefined; onRate: (verdict: Verdict) => void }
+
+export function Feedback({ question, answer, rating, onRate }: Props) {
+  const key = question.answer;
+  if (key.kind === "explain" && answer.kind === "explain") {
+    return (
+      <div className="feedback">
+        <h4>Your answer</h4>
+        <Mine text={answer.text} />
+        <h4>Model answer</h4>
+        <p>{key.model}</p>
+        <h4>Check your wording</h4>
+        <ul className="look-for">{key.lookFor.map((q, i) => <li key={i}><label><input type="checkbox" /> <span>{q}</span></label></li>)}</ul>
+        <h4>Did you read it one of these ways?</h4>
+        <ul className="slips">{key.slips.map((s, i) => <li key={i}><q>{s.says}</q> {s.why}</li>)}</ul>
+        <fieldset className="rate">
+          <legend>How did your answer compare?</legend>
+          <div>{CHOICES.map(([verdict, label]) => (
+            <button key={verdict} type="button" className={verdict} aria-pressed={rating?.verdict === verdict} onClick={() => onRate(verdict)}>{label}</button>
+          ))}</div>
+        </fieldset>
+      </div>
+    );
+  }
+  const { note } = mark(key, answer);
+  if (key.kind === "cases" && answer.kind === "cases") {
+    return (
+      <ul className="feedback case-results">
+        {key.rows.map((row, i) => {
+          const entered = answer.rows[i];
+          const right = caseIsRight(row, entered);
+          return (
+            <li key={i} className={right ? "right" : "wrong"}>
+              <code>{row.input}</code>
+              <p className="result"><strong>{right ? "Correct:" : "Missed."}</strong> {!right && "The answer is "}{row.throws ? <>an error, <code>{row.throws}</code></> : <code>{row.expected}</code>}
+                {!right && <span className="entered">You answered {entered?.error ? "error" : entered?.text.trim() ? <code>{entered.text}</code> : "nothing"}</span>}</p>
+              <p>{row.why}</p>
+            </li>
+          );
+        })}
+      </ul>
+    );
+  }
+  if (key.kind === "trace" && answer.kind === "trace") {
+    const mine = filledRows(answer.rows);
+    const right = rating?.verdict === "correct";
+    return (
+      <div className="feedback">
+        {!right && <><h4>Your table</h4>{mine.length ? <Trace columns={key.columns} rows={mine} marks={key.rows} /> : <Mine text="" />}</>}
+        {note && <p className="note">{note}</p>}
+        <h4>{right ? "Your table is right" : "Correct table"}</h4>
+        <Trace columns={key.columns} rows={key.rows} />
+        <p>{question.explanation}</p>
+      </div>
+    );
+  }
+  if (key.kind === "output" && answer.kind === "output") {
+    return (
+      <div className="feedback">
+        {rating?.verdict !== "correct" && <><h4>Your answer</h4>{answer.text.trim() ? <pre className="shown">{answer.text}</pre> : <Mine text="" />}</>}
+        {note && <p className="note">{note}</p>}
+        <h4>Correct answer</h4>
+        <pre className="shown">{key.expected}</pre>
+        <p>{question.explanation}</p>
+      </div>
+    );
+  }
+  return null;
+}
