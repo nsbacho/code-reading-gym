@@ -15,6 +15,8 @@
   --mark: light-dark(#fff3cf, #38301a);
   --snippet: light-dark(#5a2ca0, #d9c2ff);
   --snippet-ground: light-dark(#e6dcfa, #3b2c5c);
+  --edge: light-dark(#17212b, #64748a);
+  --ready: light-dark(#fff3cf, #f0c070);
   --mono: "JetBrains Mono Variable", ui-monospace, Menlo, monospace;
   font: 1.0625rem/1.5 "Atkinson Hyperlegible Next Variable", system-ui, sans-serif;
   color: var(--ink);
@@ -32,6 +34,8 @@ h1, h2, h3, h4, p { margin: 0; }
 h1 { font-size: 1.75rem; line-height: 1.2; font-weight: 700; text-wrap: balance; }
 h2 { font-size: 1.125rem; line-height: 1.35; font-weight: 650; }
 h4 { font-size: .9375rem; color: var(--muted); font-weight: 600; }
+.retro { font-family: "Press Start 2P", var(--mono); font-weight: 400; line-height: 1.35; }
+h1.retro { font-size: clamp(1.4rem, 7vw, 2.25rem); }
 ul, ol { list-style: none; margin: 0; padding: 0; }
 header { margin-block: .25rem 1.25rem; }
 .eyebrow { color: var(--muted); }
@@ -42,6 +46,7 @@ a { color: var(--accent); text-underline-offset: .2em; }
 .sync-mark { font-size: .9375rem; color: var(--muted); text-decoration: none; white-space: nowrap; }
 a.sync-mark { padding-block: .6rem; }
 .sync-mark.done { color: var(--correct); } .sync-mark.done::before { content: "✓ "; }
+.home .sync-mark { font-weight: 600; } .sync-mark.off { color: var(--accent); text-decoration: underline; }
 .sync-mark.problem { color: var(--partly); } .sync-mark.problem::before { content: "! "; }
 .sync { display: flex; justify-content: space-between; align-items: center; gap: 1rem; margin-top: .35rem; font-size: .9375rem; color: var(--muted); }
 .sync button { flex: none; font-size: .9375rem; }
@@ -102,6 +107,40 @@ textarea[rows="2"] { min-height: calc(2lh + 1.2rem); } textarea[rows="3"] { min-
 .round + * { margin-top: 1rem; }
 .round ~ .primary { margin-top: 1rem; }
 .state { color: var(--muted); font-weight: 400; font-size: .9375rem; }
+
+/* The home screen: a centered title, three buttons that stack in portrait, and the sync link. */
+.home { max-width: none; min-height: 100dvh; display: flex; flex-direction: column; align-items: center; gap: 1.5rem; padding-top: max(7dvh, env(safe-area-inset-top)); padding-bottom: max(1.25rem, env(safe-area-inset-bottom)); }
+.home h1 { font-size: min(5.2vw, 3.75rem); text-align: center; }
+.home .middle { flex: 1; display: grid; align-content: center; gap: 1.5rem; width: 100%; max-width: 35rem; }
+.home .tip { margin: 0; }
+.home nav { display: grid; gap: clamp(1.25rem, 2.5dvh, 2rem); padding-right: .4rem; }
+.home nav a {
+  justify-content: space-between; align-items: center; gap: .75rem; min-height: clamp(5.25rem, 12dvh, 9.5rem); padding: .75rem 1.5rem;
+  background: var(--surface); border: 3px solid var(--edge); box-shadow: .4rem .4rem 0 var(--edge); touch-action: manipulation;
+}
+.home nav a:active { transform: translate(.25rem, .25rem); box-shadow: .15rem .15rem 0 var(--edge); }
+.home nav strong { font-size: clamp(1.5rem, 4vw, 2.1rem); line-height: 1.2; }
+.home nav .main-choice { color: var(--on-accent); background: var(--accent); }
+.home nav .main-choice span { color: inherit; }
+.home nav .ready { padding: .2rem .7rem; font-weight: 700; color: #17212b; background: var(--ready); }
+@media (max-width: 39.99rem) and (orientation: portrait) {
+  .home h1 { font-size: min(11vw, 3.75rem); }
+  .home h1 span { display: block; }
+}
+@media (min-width: 36rem) and (orientation: landscape) {
+  .home h1 { font-size: min(4vw, 3.75rem); }
+  .home .middle { max-width: 67.5rem; }
+  .home nav { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 2vw; }
+  .home nav a { flex-direction: column; justify-content: center; text-align: center; min-height: clamp(6.5rem, 26dvh, 12.5rem); padding: .75rem; }
+  .home nav strong { font-size: clamp(1.5rem, 2.8vw, 2.1rem); }
+}
+
+.score { color: var(--muted); } .score strong { display: block; font-size: 2.75rem; line-height: 1.1; color: var(--ink); }
+.bars { display: grid; gap: .9rem; margin-block: 1.5rem 1rem; }
+.bars li { display: grid; grid-template-columns: 1fr auto; gap: .3rem 1rem; }
+.bars span + span { color: var(--muted); font-variant-numeric: tabular-nums; }
+.bars li > div { grid-column: 1 / -1; height: .75rem; background: var(--line); } .bars div div { height: 100%; background: var(--accent); }
+main:not(.home) nav { margin-top: 1.5rem; border-top: 1px solid var(--line); }
 nav a { display: flex; justify-content: space-between; padding: .75rem 1.25rem; min-height: 2.75rem; color: inherit; text-decoration: none; border-bottom: 1px solid var(--line); }
 nav span { color: var(--muted); font-variant-numeric: tabular-nums; }
 

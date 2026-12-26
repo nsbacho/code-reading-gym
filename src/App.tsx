@@ -9,7 +9,7 @@ import {
 import { type AiState, AskBox, Badge, Feedback, Thinking } from "./FeedbackView";
 import { type Answer, emptyAnswer, isIncomplete, type Verdict } from "./marking";
 import {
-  type Attempt, currentRound, draftKey, finishedRound, isRated, itemOf, latest, mistakes, overall, type Progress, submit, unfinished,
+  type Attempt, currentRound, draftKey, finishedRound, isRated, itemOf, latest, mistakes, overall, type Progress, results, submit, unfinished,
 } from "./progress";
 import { feedbackPad, forgetFeedbackNotes, hasInk, moveNotes, questionPad, readNotes } from "./scratch";
 import { ScratchPad } from "./ScratchPad";
@@ -24,7 +24,6 @@ const go = (path: string) => { location.hash = path; };
 const swapTo = (path: string) => location.replace(`#${path}`);
 const doPath = (item: Item) => `/do/${item.id}/${item.part}`;
 const day = new Intl.DateTimeFormat(undefined, { weekday: "short", month: "short", day: "numeric" });
-const count = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 
 function useRoute(): string[] {
   const [hash, setHash] = useState(location.hash);
@@ -77,7 +76,9 @@ export function App() {
   if (item) content = <Practice key={id + extra} {...props} item={item} />;
   else if (screen === "review" && attempt && answered) content = <Review key={id} {...props} attempt={attempt} item={answered} />;
   else if (screen === "round") content = <RoundSummary {...props} level={Number(id)} number={Number(extra)} />;
-  else if (screen === "mistakes") content = <Mistakes {...props} />;
+  else if (screen === "practice") content = <PracticeStart {...props} />;
+  else if (screen === "follow-ups") content = <FollowUps {...props} />;
+  else if (screen === "stats") content = <Stats {...props} />;
   else if (screen === "past") content = <Past {...props} />;
   else if (screen === "flags") content = <Flags {...props} />;
   else if (screen === "ai" && SERVER) content = <ServerSettings />;
@@ -91,12 +92,13 @@ export function App() {
   );
 }
 
-function Page({ title, eyebrow, children, wide }: { title: string; eyebrow?: string; children: ReactNode; wide?: boolean }) {
+/** The three pages that the home screen opens have their titles in its retro font. */
+function Page({ title, eyebrow, children, wide, retro }: { title: string; eyebrow?: string; children: ReactNode; wide?: boolean; retro?: boolean }) {
   useEffect(() => { document.title = `${title} · Code Reading Gym`; }, [title]);
   return (
     <main className={wide ? "wide" : undefined}>
-      <div className="top"><a className="home-link" href="#/">Code Reading Gym</a><SyncMark /></div>
-      <header>{eyebrow && <p className="eyebrow">{eyebrow}</p>}<h1>{title}</h1></header>
+      <div className="top"><a className="home-link" href="#/">Home</a><SyncMark /></div>
+      <header>{eyebrow && <p className="eyebrow">{eyebrow}</p>}<h1 className={retro ? "retro" : undefined}>{title}</h1></header>
       {children}
     </main>
   );
@@ -105,33 +107,53 @@ function Page({ title, eyebrow, children, wide }: { title: string; eyebrow?: str
 const onAppleTouch = () => /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.userAgent.includes("Macintosh") && navigator.maxTouchPoints > 1);
 const onHomeScreen = () => matchMedia("(display-mode: standalone)").matches;
 
-function Home({ progress, update }: ScreenProps) {
+const levelOf = (progress: Progress) => (progress.level !== null && LEVELS.includes(progress.level) ? progress.level : LEVELS[0]!);
+
+function Home({ progress }: ScreenProps) {
   const now = useNow();
   useEffect(() => { document.title = "Code Reading Gym"; }, []);
-  const level = progress.level !== null && LEVELS.includes(progress.level) ? progress.level : LEVELS[0]!;
-  const round = currentRound(progress, level)!;
-  const open = unfinished(progress);
+  const round = currentRound(progress, levelOf(progress))!;
   const missed = mistakes(progress);
-  const due = missed.filter((m) => m.dueOn <= now);
-  const flags = progress.flags.length;
+  const due = missed.filter((m) => m.dueOn <= now).length;
+  const answered = results(progress);
   return (
     <main className="home">
-      <header><h1>Code Reading Gym</h1><SyncLine /></header>
-      {onAppleTouch() && !onHomeScreen() && (
-        <p className="tip"><strong>Add this to your Home Screen before you start.</strong> Tap Share, then Add to Home Screen. Safari can delete progress after a week without a visit, and the Home Screen app keeps its own progress unless both are syncing.</p>
-      )}
+      <h1 className="retro"><span>Code</span> <span>Reading</span> <span>Gym</span></h1>
+      <div className="middle">
+        <nav aria-label="Main">
+          <a href="#/follow-ups">
+            <strong>Follow-ups</strong>
+            {due > 0 ? <span className="ready">{due} ready</span> : <span>{missed.length > 0 ? `Next one ${day.format(missed[0]!.dueOn)}` : "None yet"}</span>}
+          </a>
+          <a href="#/practice" className="main-choice">
+            <strong>Practice</strong>
+            <span>{unfinished(progress) ? "1 answer to rate" : round.next ? `Question ${round.items.indexOf(round.next) + 1} of ${round.items.length}` : "All done"}</span>
+          </a>
+          <a href="#/stats">
+            <strong>Stats</strong>
+            <span>{answered.total > 0 ? `${answered.right} of ${answered.total} correct` : "No answers yet"}</span>
+          </a>
+        </nav>
+        {onAppleTouch() && !onHomeScreen() && (
+          <p className="tip"><strong>Add this to your Home Screen before you start.</strong> Tap Share, then Add to Home Screen. Safari can delete progress after a week without a visit, and the Home Screen app keeps its own progress unless both are syncing.</p>
+        )}
+      </div>
+      <SyncMark full />
+    </main>
+  );
+}
+
+function PracticeStart({ progress, update }: ScreenProps) {
+  const level = levelOf(progress);
+  const round = currentRound(progress, level)!;
+  const open = unfinished(progress);
+  return (
+    <Page title="Practice" retro>
       {open && (
         <section className="card due">
           <h2>Finish rating your last answer</h2>
           <p>{itemOf(open)!.title}</p>
           <button type="button" className="primary" onClick={() => go(`/review/${open.id}`)}>Continue</button>
-        </section>
-      )}
-      {due.length > 0 && (
-        <section className="card due">
-          <h2>{count(due.length, "follow-up")} ready</h2>
-          <p>Different code, same trap as something you missed.</p>
-          <button type="button" className="primary" onClick={() => go(doPath(due[0]!.followUp))}>Try a follow-up</button>
         </section>
       )}
       <section className="card">
@@ -155,13 +177,7 @@ function Home({ progress, update }: ScreenProps) {
           ? <button type="button" className="primary" onClick={() => go(doPath(round.next!))}>{round.next === round.items[0] ? "Start the round" : "Next question"}</button>
           : <><p>You've answered every level {level} question.</p><button type="button" className="primary" onClick={() => go(`/round/${level}/${round.number}`)}>See how the round went</button></>}
       </section>
-      <nav aria-label="More">
-        <a href="#/mistakes">Mistakes <span>{missed.length}</span></a>
-        <a href="#/past">Past answers <span>{progress.attempts.length}</span></a>
-        <a href="#/flags">Flagged problems <span>{flags}</span></a>
-        {SERVER && <a href="#/ai">Sync and AI feedback <span>{readPasscode() ? "On" : "Off"}</span></a>}
-      </nav>
-    </main>
+    </Page>
   );
 }
 
@@ -208,7 +224,7 @@ function Practice({ progress, update, item }: ScreenProps & { item: Item }) {
   return (
     <Page title={item.title} eyebrow={eyebrow(item)} wide>
       <Split item={item} pad={questionPad(key)} note={seenBefore ? "You've seen similar code before. Something is different this time." : undefined}>
-        {elsewhere && <p className="tip" role="status">You've already answered this question on another device. <a href={`#/review/${elsewhere.id}`}>See that answer</a> or <a href="#/">go to the next question</a>.</p>}
+        {elsewhere && <p className="tip" role="status">You've already answered this question on another device. <a href={`#/review/${elsewhere.id}`}>See that answer</a> or <a href="#/practice">go to the next question</a>.</p>}
         <form onSubmit={(e) => { e.preventDefault(); if (blank && !asking) setAsking(true); else send(); }}>
           <ol className="questions">{item.questions.map((q, i) => (
             <li key={q.id}>
@@ -296,12 +312,12 @@ function Review({ progress, update, attempt, item }: ScreenProps & { attempt: At
           {!rated ? <p>Rate {left === 1 ? "your answer" : `${left} written answers`} to finish.</p> : (
             <>
               {newest && (mistake && overall(attempt) !== "correct"
-                ? <p>This is on your Mistakes list. A follow-up with different code will be ready {mistake.dueOn <= now ? "now" : day.format(mistake.dueOn)}.</p>
-                : isFollowUp && <p>That clears it from your Mistakes list.</p>)}
+                ? <p>A follow-up with different code will be ready {mistake.dueOn <= now ? "now" : day.format(mistake.dueOn)}.</p>
+                : isFollowUp && <p>That clears it from your follow-ups.</p>)}
               {finished ? <button type="button" className="primary" onClick={() => go(`/round/${item.level}/${finished}`)}>See how the round went</button>
                 : isFollowUp && nextDue ? <button type="button" className="primary" onClick={() => go(doPath(nextDue.followUp))}>Next follow-up</button>
                 : next ? <button type="button" className="primary" onClick={() => go(doPath(next))}>Next question</button>
-                : <button type="button" className="primary" onClick={() => go("/")}>Back to start</button>}
+                : <button type="button" className="primary" onClick={() => go("/practice")}>Back to Practice</button>}
               {deeper && !latest(progress, deeper) && <button type="button" onClick={() => go(doPath(deeper))}>Go deeper with this code</button>}
             </>
           )}
@@ -376,7 +392,7 @@ function ServerSettings() {
   const keep = (value: string) => { savePasscode(value); setPasscode(value); setTick((n) => n + 1); syncNow(); };
   return (
     <Page title="Sync and AI feedback">
-      <SyncLine settings />
+      <SyncLine />
       <p>{on ? `Sync is on. AI feedback is ${aiIsOn() ? "on" : "off for your passcode"}.` : "Sync and AI feedback are off. Enter the same passcode on each of your devices to share your progress between them."}</p>
       <ul className="facts">
         <li><strong>Sync</strong> saves your answers, ratings and flags on this app's private server. Unfinished answers and scratch pad notes stay on this device.</li>
@@ -437,7 +453,7 @@ function RoundSummary({ progress, update, level, number }: ScreenProps & { level
   const following = rounds(level)[number];
   const newCode = following?.every((item) => !items.some((other) => other.snippet === item.snippet));
   const higher = LEVELS.find((l) => l > level);
-  const moveTo = (l: number) => { update((p) => ({ ...p, level: l, levelAt: new Date().toISOString() })); go("/"); };
+  const moveTo = (l: number) => { update((p) => ({ ...p, level: l, levelAt: new Date().toISOString() })); go("/practice"); };
   return (
     <Page title={`${right} of ${items.length} correct`} eyebrow={`Level ${level}, round ${number}`}>
       <ol className="round">{results.map(({ item, attempt }) => (
@@ -453,24 +469,49 @@ function RoundSummary({ progress, update, level, number }: ScreenProps & { level
             <button type="button" className={ready ? "primary" : undefined} onClick={() => moveTo(higher)}>Move up to level {higher}</button>
             <button type="button" className={ready ? undefined : "primary"} onClick={() => moveTo(level)}>Stay at level {level}</button>
           </p></>}
-      {higher === undefined && <button type="button" className="primary" onClick={() => go("/")}>Back to start</button>}
+      {higher === undefined && <button type="button" className="primary" onClick={() => go("/practice")}>Back to Practice</button>}
     </Page>
   );
 }
 
-function Mistakes({ progress }: ScreenProps) {
+function FollowUps({ progress }: ScreenProps) {
   const now = useNow();
   const list = mistakes(progress);
   return (
-    <Page title="Mistakes">
+    <Page title="Follow-ups" retro>
       {list.length === 0 ? <p>Nothing here. When you miss a question, a follow-up on different code appears here for the next day.</p> : (
+        <><p>Different code, same trap as something you missed.</p>
         <ul className="list">{list.map(({ snippet, followUp, dueOn }) => (
           <li key={snippet}>
             <div><strong>{findSnippet(snippet)!.title}</strong><span>Level {followUp.level}</span></div>
             {dueOn <= now ? <button type="button" onClick={() => go(doPath(followUp))}>Try follow-up</button> : <span className="state">Ready {day.format(dueOn)}</span>}
           </li>
-        ))}</ul>
+        ))}</ul></>
       )}
+    </Page>
+  );
+}
+
+function Stats({ progress }: ScreenProps) {
+  const { right, total, types } = results(progress);
+  return (
+    <Page title="Stats" retro>
+      {total === 0 ? <p>Your results appear here after your first answer.</p> : (
+        <>
+          <p className="score"><strong>{right} of {total}</strong> correct so far</p>
+          <ul className="bars">{types.map((t) => (
+            <li key={t.type}>
+              <span>{TYPES[t.type]}</span><span>{t.right} of {t.total}</span>
+              <div aria-hidden="true"><div style={{ width: `${(t.right / t.total) * 100}%` }} /></div>
+            </li>
+          ))}</ul>
+          <p className="state">Each practice question counts once. Follow-ups and “Go deeper” questions aren't counted.</p>
+        </>
+      )}
+      <nav aria-label="More">
+        <a href="#/past">Past answers <span>{progress.attempts.length}</span></a>
+        <a href="#/flags">Flagged problems <span>{progress.flags.length}</span></a>
+      </nav>
     </Page>
   );
 }

@@ -1,4 +1,4 @@
-import { findItem, followUpOf, type Item, type PartName, rounds } from "./content";
+import { type ExerciseType, findItem, followUpOf, type Item, type PartName, rounds, TYPES } from "./content";
 import type { AiReply, Exchange } from "./feedback";
 import { type Answer, mark, type Verdict } from "./marking";
 
@@ -116,4 +116,17 @@ export function finishedRound(progress: Progress, item: Item): number | undefine
   const index = rounds(item.level).findIndex((round) => round.includes(item));
   const done = index !== -1 && rounds(item.level)[index]!.every((other) => latest(progress, other));
   return done ? index + 1 : undefined;
+}
+
+/** How many practice questions were fully correct, in all and by type. The latest answer to each question counts. */
+export function results(progress: Progress) {
+  const answers = new Map<string, { type: ExerciseType; correct: boolean }>();
+  for (const attempt of progress.attempts) {
+    const item = itemOf(attempt);
+    if (item?.kind === "question" && isRated(attempt, item)) answers.set(item.id, { type: item.type, correct: overall(attempt) === "correct" });
+  }
+  const count = (list: { correct: boolean }[]) => ({ right: list.filter((a) => a.correct).length, total: list.length });
+  const all = [...answers.values()];
+  const types = (Object.keys(TYPES) as ExerciseType[]).map((type) => ({ type, ...count(all.filter((a) => a.type === type)) }));
+  return { ...count(all), types: types.filter((t) => t.total > 0) };
 }

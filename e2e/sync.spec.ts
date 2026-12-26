@@ -37,7 +37,7 @@ async function turnOn(page: Page, passcode = "open sesame") {
 }
 /** Answers the next question by leaving it blank, and rates it if needed. */
 async function answerNext(page: Page) {
-  await page.goto("/#/");
+  await page.goto("/#/practice");
   await page.getByRole("button", { name: /Start the round|Next question/ }).click();
   await page.getByRole("button", { name: "Check my answer" }).click();
   await page.getByRole("button", { name: "Check it anyway" }).click();
@@ -52,7 +52,7 @@ const comeBack = (page: Page) => page.evaluate(() => { document.dispatchEvent(ne
 test("devices share their progress, and show that they have synced", async ({ browser }) => {
   const server = standIn();
   const mac = await device(browser, server);
-  await expect(mac.getByText("This device isn't syncing.")).toBeVisible();
+  await expect(mark(mac)).toHaveText("Turn on sync");
   await answerNext(mac);
   await answerNext(mac);
   await expect(mark(mac)).toHaveCount(0);
@@ -65,8 +65,10 @@ test("devices share their progress, and show that they have synced", async ({ br
   await turnOn(pad);
   await expect(line(pad)).toContainText("2 answers came from your other devices.");
   await pad.goto("/#/");
-  await expect(line(pad)).toContainText(/Synced at \d/);
+  await expect(mark(pad)).toHaveText(/Synced at \d/);
+  await pad.goto("/#/stats");
   await expect(pad.getByRole("link", { name: /Past answers/ })).toContainText("3");
+  await pad.goto("/#/practice");
   await expect(pad.locator(".round .badge")).toHaveCount(2);
   await pad.getByRole("button", { name: "Next question" }).click();
   await expect(pad.getByRole("heading", { level: 1, name: snippets[2].title })).toBeVisible();
@@ -81,7 +83,8 @@ test("devices share their progress, and show that they have synced", async ({ br
   await comeBack(mac);
   await expect(line(mac)).toHaveCount(0);
   await mac.goto("/#/");
-  await expect(line(mac)).toContainText("Synced at");
+  await expect(mark(mac)).toContainText("Synced at");
+  await mac.goto("/#/stats");
   await expect(mac.getByRole("link", { name: /Past answers/ })).toContainText("4");
 });
 
@@ -95,6 +98,8 @@ test("answers given offline are kept and sync later", async ({ browser }) => {
   await expect(mark(phone)).toHaveText("Not synced");
   await phone.reload();
   await phone.goto("/#/");
+  await expect(mark(phone)).toHaveText("Not synced");
+  await mark(phone).click();
   await expect(line(phone)).toContainText("You may be offline. 1 change is saved here and will sync later. Last synced at");
   expect(await phone.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
   server.online = true;

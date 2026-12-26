@@ -36,7 +36,7 @@ npm run test:app       # the app in a browser, at iPhone and iPad sizes
 | `docs/exercise-format.md` | How to write a snippet and its questions |
 | `tools/check.mjs` | Checks snippets and runs their answers in Java |
 | `src/marking.ts` | How answers are marked |
-| `src/progress.ts` | Rounds, mistakes and follow-ups |
+| `src/progress.ts` | Rounds, follow-ups and stats |
 | `src/merge.ts` | How progress from several devices is combined |
 | `src/App.tsx` | The screens |
 

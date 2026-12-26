@@ -8,18 +8,18 @@ function when(iso: string) {
   return at.toDateString() === new Date().toDateString() ? `at ${time.format(at)}` : `on ${dateAndTime.format(at)}`;
 }
 
-/** A short form for the top of every screen. */
-export function SyncMark() {
-  const { state } = useSyncStatus();
-  if (state === "off") return null;
-  return <a className={`sync-mark ${state}`} href="#/ai">{state === "done" ? "Synced" : state === "working" ? "Syncing…" : "Not synced"}</a>;
+/** A short form for the top of every screen. The home screen has the full form, which adds the time or offers to turn sync on. */
+export function SyncMark({ full }: { full?: boolean }) {
+  const { state, at } = useSyncStatus();
+  if (!SERVER || (state === "off" && !full)) return null;
+  const text = { off: "Turn on sync", done: full && at ? `Synced ${when(at)}` : "Synced", working: "Syncing…", problem: "Not synced" }[state];
+  return <a className={`sync-mark ${state}`} href="#/ai">{text}</a>;
 }
 
-/** The full story, for the start page and the settings. */
-export function SyncLine({ settings }: { settings?: boolean }) {
+/** The full story, for the settings. */
+export function SyncLine() {
   const { state, problem, waiting, at, received, syncNow } = useSyncStatus();
-  if (!SERVER) return null;
-  if (state === "off") return settings ? null : <p className="sync">This device isn't syncing. <a href="#/ai">Turn on sync</a></p>;
+  if (!SERVER || state === "off") return null;
   return (
     <div className="sync">
       <p role="status">

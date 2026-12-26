@@ -40,6 +40,7 @@ test.beforeEach(async ({ page }) => {
 test("every round, with the code coming back and changing", async ({ page }) => {
   test.setTimeout(180_000);
   await page.goto("/");
+  await page.getByRole("link", { name: "Practice" }).click();
   for (let round = 0; round < 6; round++) {
     await page.getByRole("button", { name: "Start the round" }).click();
     for (let i = 0; i < 8; i++) {
@@ -56,7 +57,7 @@ test("every round, with the code coming back and changing", async ({ page }) => 
     }
     await expect(page.getByRole("heading", { name: "7 of 8 correct" })).toBeVisible();
     await expect(page.getByText("The next round starts on new code.")).toHaveCount(round === 2 ? 1 : 0);
-    await page.getByRole("button", { name: "Back to start" }).click();
+    await page.getByRole("button", { name: "Back to Practice" }).click();
   }
   await expect(page.getByText("You've answered every level 2 question.")).toBeVisible();
 });
@@ -67,7 +68,7 @@ test("every Go deeper question works, and is optional", async ({ page }) => {
     for (const question of snippet.questions) {
       await page.goto(`/#/do/${snippet.id}.${question.id}/main`);
       await answer(page, question, true);
-      await expect(page.getByRole("button", { name: /Next question|See how the round went|Back to start/ })).toBeVisible();
+      await expect(page.getByRole("button", { name: /Next question|See how the round went|Back to Practice/ })).toBeVisible();
       await page.getByRole("button", { name: "Go deeper with this code" }).click();
       await answer(page, question.deeper, true);
       await noSidewaysScroll(page);
@@ -83,12 +84,17 @@ test("a missed question comes back the next day and clears", async ({ page }) =>
   await answer(page, snippet.questions[0], false);
   await expect(page.getByText(/follow-up with different code will be ready/)).toBeVisible();
   await page.goto("/#/");
-  await expect(page.getByRole("button", { name: "Try a follow-up" })).toHaveCount(0);
+  await expect(page.getByRole("link", { name: "Follow-ups" })).toContainText(/Next one .*5/);
+  await page.goto("/#/follow-ups");
+  await expect(page.getByRole("button", { name: "Try follow-up" })).toHaveCount(0);
   await page.clock.setFixedTime(new Date(2027, 0, 5, 7));
+  await page.goto("/#/");
   await page.reload();
-  await page.getByRole("button", { name: "Try a follow-up" }).click();
+  await expect(page.getByRole("link", { name: "Follow-ups" })).toContainText("1 ready");
+  await page.getByRole("link", { name: "Follow-ups" }).click();
+  await page.getByRole("button", { name: "Try follow-up" }).click();
   await answer(page, snippet.followUp.question, true);
-  await expect(page.getByText("That clears it from your Mistakes list.")).toBeVisible();
+  await expect(page.getByText("That clears it from your follow-ups.")).toBeVisible();
 });
 
 test("progress from the first version of the app is kept", async ({ page }) => {
@@ -113,6 +119,8 @@ test("progress from the first version of the app is kept", async ({ page }) => {
   };
   await page.addInitScript((text) => { if (!localStorage.getItem("code-reading-gym/progress")) localStorage.setItem("code-reading-gym/progress", text); }, JSON.stringify(saved));
   await page.goto("/");
+  await expect(page.getByRole("link", { name: "Practice" })).toContainText("1 answer to rate");
+  await page.goto("/#/practice");
   await page.getByRole("button", { name: "Continue" }).click();
   await expect(page.getByText("Not rated yet")).toBeVisible();
   await page.locator(".rate").getByRole("button", { name: "Correct", exact: true }).click();
@@ -122,9 +130,9 @@ test("progress from the first version of the app is kept", async ({ page }) => {
   await expect(page.locator(".questions > li")).toHaveCount(3);
   await page.goto("/#/flags");
   await expect(page.getByText(archive[0].title)).toBeVisible();
-  await page.goto("/#/mistakes");
+  await page.goto("/#/follow-ups");
   await expect(page.getByRole("button", { name: "Try follow-up" })).toHaveCount(2);
-  await page.goto("/#/");
+  await page.goto("/#/practice");
   await expect(page.getByRole("button", { name: "Start the round" })).toBeVisible();
   const after = await page.evaluate(() => JSON.parse(localStorage.getItem("code-reading-gym/progress")!));
   expect(after.attempts).toHaveLength(2);
@@ -142,7 +150,7 @@ test("drafts and unrated answers survive closing the app", async ({ page }) => {
   await page.goto("/#/do/shared-pairs.purpose/main");
   await page.getByRole("textbox").fill("It counts equal pairs.");
   await page.getByRole("button", { name: "Check my answer" }).click();
-  await page.goto("/#/");
+  await page.goto("/#/practice");
   await page.reload();
   await page.getByRole("button", { name: "Continue" }).click();
   await expect(page.getByText("Rate your answer to finish.")).toBeVisible();
@@ -182,6 +190,8 @@ test("the app opens with no connection", async ({ page, context }) => {
   });
   await context.setOffline(true);
   await page.reload();
+  await expect.poll(() => page.evaluate(() => document.fonts.check('16px "Press Start 2P"'))).toBe(true);
+  await page.getByRole("link", { name: "Practice" }).click();
   await page.getByRole("button", { name: "Start the round" }).click();
   await expect(page.getByRole("heading", { level: 1, name: snippets[0].title })).toBeVisible();
   expect(await page.evaluate(() => document.fonts.check('16px "JetBrains Mono Variable"'))).toBe(true);
@@ -192,7 +202,7 @@ const reply = { verdict: "partly", right: "You saw that it is an `average`.", fi
 const cors = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "*" };
 async function turnOnAi(page: Page) {
   await page.goto("/#/");
-  await page.getByRole("link", { name: /AI feedback/ }).click();
+  await page.getByRole("link", { name: /sync/i }).click();
   await page.getByLabel("Passcode").fill("open sesame");
   await page.getByRole("button", { name: "Turn on" }).click();
   await expect(page.getByText("AI feedback is on.")).toBeVisible();
@@ -408,4 +418,24 @@ test("scratch pad notes follow the question to its feedback, and are then cleare
   await page.goto(review);
   await expect(page.getByRole("heading", { name: "Takeaway" })).toBeVisible();
   await expect(page.locator("canvas")).toHaveCount(0);
+});
+
+test("the home screen fits without scrolling, and Stats counts each question once", async ({ page, isMobile }) => {
+  const [first, second] = snippets;
+  for (const [snippet, right] of [[first, false], [first, true], [second, true]] as const) {
+    await page.goto(`/#/do/${snippet.id}.${snippet.questions[0].id}/main`);
+    await answer(page, snippet.questions[0], right);
+  }
+  await page.goto("/#/");
+  const sizes = isMobile ? [[430, 932], [932, 430], [430, 740], [390, 664]] : [[1194, 834], [834, 1194], [1512, 860]];
+  for (const [width, height] of sizes) {
+    await page.setViewportSize({ width: width!, height: height! });
+    await noSidewaysScroll(page);
+    expect(await page.evaluate(() => document.documentElement.scrollHeight - innerHeight)).toBeLessThanOrEqual(0);
+  }
+  await expect(page.getByRole("link", { name: "Stats" })).toContainText("2 of 2 correct");
+  await page.getByRole("link", { name: "Stats" }).click();
+  await expect(page.locator(".score")).toHaveText("2 of 2 correct so far");
+  await noSidewaysScroll(page);
+  await expect(page.getByRole("link", { name: /Past answers/ })).toContainText("3");
 });
