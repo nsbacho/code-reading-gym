@@ -2,7 +2,7 @@
 
 Code snippets and their questions live in JSON files in `content/java/`. The app shows them, and `tools/check.mjs` proves their answers by running the Java. `content/java/level-2.json` is the reference example.
 
-The app asks one question at a time. Round 1 asks each snippet's first question, round 2 its second, and so on. After the feedback, the learner can choose one more question about the same code, "Go deeper".
+The app asks one question at a time. Snippets take turns in sets of eight, in file order. A set's first round asks each snippet's first question, the next round its second, and so on. Add new snippets at the end of the file, eight at a time, so that the rounds in saved progress stay the same. After the feedback, the learner can choose one more question about the same code, "Go deeper".
 
 ## One snippet
 

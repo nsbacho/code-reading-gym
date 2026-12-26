@@ -119,16 +119,23 @@ export const findItem = (id: string, part: PartName) => byKey.get(`${id}/${part}
 export const followUpOf = (snippet: string) => findItem(`${snippet}.follow-up`, "main")!;
 export const findSnippet = (id: string) => SNIPPETS.find((s) => s.id === id);
 
+/** How many snippets take turns in the same rounds. Add snippets in whole sets, and never reorder or insert into earlier ones. */
+export const SET_SIZE = 8;
+
 /**
- * The questions of a level in rounds. Each round asks one question about each snippet.
- * Later rounds start at a different snippet, so the code never comes back in the same place.
+ * The questions of a level in rounds. Each round asks one question about each snippet of a set, and a new set starts
+ * when the rounds of the one before it are done. So new snippets never change the rounds that saved progress refers to.
+ * Later rounds of a set start at a different snippet, so the code never comes back in the same place.
  */
 export function rounds(level: number): Item[][] {
   const snippets = SNIPPETS.filter((s) => s.level === level);
-  const count = Math.max(0, ...snippets.map((s) => s.questions.length));
-  return Array.from({ length: count }, (_, i) => {
-    const start = (i * 3) % snippets.length;
-    return [...snippets.slice(start), ...snippets.slice(0, start)]
-      .flatMap((s) => (s.questions[i] ? [findItem(`${s.id}.${s.questions[i].id}`, "main")!] : []));
+  const sets = Array.from({ length: Math.ceil(snippets.length / SET_SIZE) }, (_, i) => snippets.slice(i * SET_SIZE, (i + 1) * SET_SIZE));
+  return sets.flatMap((set) => {
+    const count = Math.max(...set.map((s) => s.questions.length));
+    return Array.from({ length: count }, (_, i) => {
+      const start = (i * 3) % set.length;
+      return [...set.slice(start), ...set.slice(0, start)]
+        .flatMap((s) => (s.questions[i] ? [findItem(`${s.id}.${s.questions[i].id}`, "main")!] : []));
+    });
   });
 }

@@ -37,14 +37,15 @@ test.beforeEach(async ({ page }) => {
   page.on("pageerror", (error) => { throw error; });
 });
 
-test("three rounds, with the code coming back and changing", async ({ page }) => {
-  test.setTimeout(90_000);
+test("every round, with the code coming back and changing", async ({ page }) => {
+  test.setTimeout(180_000);
   await page.goto("/");
-  for (let round = 0; round < 3; round++) {
+  for (let round = 0; round < 6; round++) {
     await page.getByRole("button", { name: "Start the round" }).click();
     for (let i = 0; i < 8; i++) {
-      const snippet = snippets[(round * 3 + i) % 8];
-      const question = snippet.questions[round];
+      const turn = round % 3; // Each set of eight snippets takes three rounds.
+      const snippet = snippets[round - turn === 0 ? (turn * 3 + i) % 8 : 8 + (turn * 3 + i) % 8];
+      const question = snippet.questions[turn];
       await expect(page.getByRole("heading", { level: 1, name: snippet.title })).toBeVisible();
       await expect(page.getByText("Something is different this time.")).toHaveCount(question.change ? 1 : 0);
       await noSidewaysScroll(page);
@@ -54,13 +55,14 @@ test("three rounds, with the code coming back and changing", async ({ page }) =>
       await page.getByRole("button", { name: i === 7 ? "See how the round went" : "Next question" }).click();
     }
     await expect(page.getByRole("heading", { name: "7 of 8 correct" })).toBeVisible();
+    await expect(page.getByText("The next round starts on new code.")).toHaveCount(round === 2 ? 1 : 0);
     await page.getByRole("button", { name: "Back to start" }).click();
   }
   await expect(page.getByText("You've answered every level 2 question.")).toBeVisible();
 });
 
 test("every Go deeper question works, and is optional", async ({ page }) => {
-  test.setTimeout(90_000);
+  test.setTimeout(180_000);
   for (const snippet of snippets) {
     for (const question of snippet.questions) {
       await page.goto(`/#/do/${snippet.id}.${question.id}/main`);

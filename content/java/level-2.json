@@ -1754,6 +1754,2051 @@
      "explanation": "The first 7 beats 9, and 6 beats 7. The second 7 only equals `best`, and 8 is higher."
     }
    }
+  },
+  {
+   "id": "build-word",
+   "status": "draft",
+   "level": 2,
+   "title": "Building a string",
+   "topics": [
+    "1.15",
+    "2.10"
+   ],
+   "trap": "Joining strings is not like adding numbers: which side the new piece goes on decides the order of the result.",
+   "code": [
+    "public static String mystery(String s)",
+    "{",
+    "    String result = \"\";",
+    "",
+    "    for (int i = 0; i < s.length(); i++)",
+    "    {",
+    "        String c = s.substring(i, i + 1);",
+    "        result = c + result;",
+    "    }",
+    "",
+    "    return result;",
+    "}"
+   ],
+   "takeaway": "When a loop builds a string, check whether each new piece goes on the left or on the right.",
+   "questions": [
+    {
+     "id": "order",
+     "type": "code-tracing",
+     "prompt": "What does this call return?",
+     "input": "mystery(\"code\")",
+     "answer": {
+      "kind": "value",
+      "expected": "\"edoc\"",
+      "commonWrong": [
+       {
+        "text": "code",
+        "why": "`c + result` puts each new character in front of the earlier ones, not after them."
+       },
+       {
+        "text": "e",
+        "why": "`result` isn't replaced by `c`. Everything built so far is joined on after it."
+       }
+      ]
+     },
+     "explanation": "Each character goes in front of what is already there, so the last character of `s` ends up first.",
+     "picture": [
+      "c     result",
+      "\"c\"   \"c\"",
+      "\"o\"   \"oc\"",
+      "\"d\"   \"doc\"",
+      "\"e\"   \"edoc\""
+     ],
+     "deeper": {
+      "prompt": "Suppose `c + result` were changed to `c + result + c`. What would this call return?",
+      "input": "mystery(\"ab\")",
+      "answer": {
+       "kind": "value",
+       "expected": "\"baab\"",
+       "commonWrong": [
+        {
+         "text": "abab",
+         "why": "The first pass gives `\"aa\"`. The second pass puts a b on each side of it."
+        },
+        {
+         "text": "ba",
+         "why": "`c` is joined on twice in every pass, once on each side."
+        }
+       ]
+      },
+      "explanation": "The first pass gives `\"aa\"`. The second pass puts `\"b\"` in front of it and after it, which gives `\"baab\"`.",
+      "check": {
+       "replace": [
+        [
+         "c + result;",
+         "c + result + c;"
+        ]
+       ]
+      }
+     }
+    },
+    {
+     "id": "sides",
+     "type": "code-tracing",
+     "change": [
+      [
+       "        result = c + result;",
+       "        if (i % 2 == 0)\n        {\n            result = c + result;\n        }\n        else\n        {\n            result += c;\n        }"
+      ]
+     ],
+     "prompt": "What does this call return?",
+     "input": "mystery(\"abcd\")",
+     "answer": {
+      "kind": "value",
+      "expected": "\"cabd\"",
+      "commonWrong": [
+       {
+        "text": "abcd",
+        "why": "When `i` is 0 or 2, the new character goes in front."
+       },
+       {
+        "text": "dcba",
+        "why": "When `i` is 1 or 3, the new character goes at the end."
+       },
+       {
+        "text": "dbac",
+        "why": "That swaps the two cases. An even `i` puts the character in front."
+       }
+      ]
+     },
+     "explanation": "The passes give `\"a\"`, `\"ab\"`, `\"cab\"` and `\"cabd\"`. Characters at even indexes go in front, and the others go at the end.",
+     "deeper": {
+      "prompt": "Suppose `i % 2 == 0` were changed to `i % 2 != 0`. What would this call return?",
+      "input": "mystery(\"abcd\")",
+      "answer": {
+       "kind": "value",
+       "expected": "\"dbac\"",
+       "commonWrong": [
+        {
+         "text": "cabd",
+         "why": "That is the result with `i % 2 == 0`. Now characters at odd indexes go in front."
+        },
+        {
+         "text": "bdac",
+         "why": "d is added after b, and it goes in front of everything so far."
+        }
+       ]
+      },
+      "explanation": "The passes give `\"a\"`, `\"ba\"`, `\"bac\"` and `\"dbac\"`. Now b and d go in front.",
+      "check": {
+       "replace": [
+        [
+         "i % 2 == 0",
+         "i % 2 != 0"
+        ]
+       ]
+      }
+     }
+    },
+    {
+     "id": "purpose",
+     "type": "summarizing",
+     "change": [
+      [
+       "        result = c + result;",
+       "        if (result.indexOf(c) == -1)\n        {\n            result += c;\n        }"
+      ]
+     ],
+     "prompt": "What does the method return? Answer in one sentence, without describing the steps.",
+     "answer": {
+      "kind": "explain",
+      "model": "It returns the string with repeated characters removed, keeping the first of each.",
+      "lookFor": [
+       "Did you say that repeated characters are left out?",
+       "Does your sentence keep one copy of each character?"
+      ],
+      "slips": [
+       {
+        "says": "It returns the characters that appear only once.",
+        "why": "For `\"noon\"`, no character appears only once, but the method returns `\"no\"`."
+       },
+       {
+        "says": "It checks each character and adds it if it isn't there yet.",
+        "why": "That is accurate, but it lists the steps. Say what the finished string looks like."
+       }
+      ]
+     },
+     "deeper": {
+      "prompt": "What does this call return?",
+      "input": "mystery(\"banana\")",
+      "answer": {
+       "kind": "value",
+       "expected": "\"ban\"",
+       "commonWrong": [
+        {
+         "text": "b",
+         "why": "The first a and the first n are kept. Only the later copies are left out."
+        },
+        {
+         "text": "banana",
+         "why": "The second a is already in `result`, so `indexOf(c)` isn't -1."
+        },
+        {
+         "text": "nab",
+         "why": "`result += c` puts the new character at the end, so the order stays the same."
+        }
+       ]
+      },
+      "explanation": "b, a and n are each added the first time they appear. The other three characters are already in `result`."
+     }
+    }
+   ],
+   "proofs": [
+    {
+     "claim": "noon gives no.",
+     "replace": [
+      [
+       "        result = c + result;",
+       "        if (result.indexOf(c) == -1)\n        {\n            result += c;\n        }"
+      ]
+     ],
+     "run": "System.out.print(mystery(\"noon\"));",
+     "expected": "no"
+    }
+   ],
+   "followUp": {
+    "code": [
+     "String[] words = {\"go\", \"to\", \"bed\"};",
+     "String line = \"\";",
+     "",
+     "for (String w : words)",
+     "{",
+     "    line = \"-\" + w + line;",
+     "}",
+     "",
+     "System.out.println(line);"
+    ],
+    "question": {
+     "id": "follow-up",
+     "type": "output-prediction",
+     "prompt": "What does this code print?",
+     "answer": {
+      "kind": "output",
+      "expected": "-bed-to-go",
+      "commonWrong": [
+       {
+        "text": "-go-to-bed",
+        "why": "`line` is on the right, so each new word goes in front of the earlier ones."
+       },
+       {
+        "text": "-bed",
+        "why": "`line` keeps the earlier words, because it is joined on at the end."
+       }
+      ]
+     },
+     "explanation": "Each pass puts a dash and a word in front of `line`. The last word ends up first."
+    }
+   }
+  },
+  {
+   "id": "team-points",
+   "status": "draft",
+   "level": 2,
+   "title": "Points for a team",
+   "topics": [
+    "3.3",
+    "3.7"
+   ],
+   "trap": "A static variable belongs to the class, so all objects share one copy. Each object has its own copy of an instance variable.",
+   "code": [
+    "public class Player",
+    "{",
+    "    private static int total = 0;",
+    "    private int points = 0;",
+    "",
+    "    public void score(int p)",
+    "    {",
+    "        points += p;",
+    "        total += p;",
+    "    }",
+    "",
+    "    public String report()",
+    "    {",
+    "        return points + \" of \" + total;",
+    "    }",
+    "}"
+   ],
+   "usage": [
+    "Player a = new Player();",
+    "Player b = new Player();",
+    "a.score(3);",
+    "b.score(4);"
+   ],
+   "takeaway": "For each variable in a class, ask whether every object has its own copy or all of them share one.",
+   "questions": [
+    {
+     "id": "report",
+     "type": "code-tracing",
+     "prompt": "What does this call return?",
+     "input": "a.report()",
+     "answer": {
+      "kind": "value",
+      "expected": "\"3 of 7\"",
+      "commonWrong": [
+       {
+        "text": "3 of 3",
+        "why": "`total` is `static`, so both players add to the same variable."
+       },
+       {
+        "text": "7 of 7",
+        "why": "`points` is not `static`, so the 4 that `b` scored doesn't change the points of `a`."
+       },
+       {
+        "text": "3 of 4",
+        "why": "`+=` adds to `total`, which already holds the 3 from `a`."
+       }
+      ]
+     },
+     "explanation": "`a` and `b` each have their own `points`. There is only one `total`, and both calls to `score()` add to it.",
+     "picture": [
+      "total (shared)   7",
+      "",
+      "a   points 3",
+      "b   points 4"
+     ],
+     "deeper": {
+      "prompt": "Suppose the word `static` were removed. What would this call return?",
+      "input": "a.report()",
+      "answer": {
+       "kind": "value",
+       "expected": "\"3 of 3\"",
+       "commonWrong": [
+        {
+         "text": "3 of 7",
+         "why": "Without `static`, `b` adds its 4 to its own `total`."
+        },
+        {
+         "text": "3 of 0",
+         "why": "`a.score(3)` adds 3 to the `total` that belongs to `a`."
+        }
+       ]
+      },
+      "explanation": "Each player would have its own `total`. The one in `a` would only get the 3 that `a` scored.",
+      "check": {
+       "replace": [
+        [
+         "private static int",
+         "private int"
+        ]
+       ]
+      }
+     }
+    },
+    {
+     "id": "same",
+     "type": "references",
+     "change": [
+      [
+       "Player b = new Player();",
+       "Player b = a;"
+      ]
+     ],
+     "prompt": "What does this call return?",
+     "input": "b.report()",
+     "answer": {
+      "kind": "value",
+      "expected": "\"7 of 7\"",
+      "commonWrong": [
+       {
+        "text": "4 of 7",
+        "why": "`b = a` doesn't make a new player. `a` and `b` refer to the same object, so its `points` get both the 3 and the 4."
+       },
+       {
+        "text": "4 of 4",
+        "why": "`a` and `b` refer to the same object, which already had 3 points."
+       }
+      ]
+     },
+     "explanation": "`b` refers to the same player as `a`. That one object scores 3 and then 4.",
+     "picture": [
+      "a --+",
+      "    +--> points 7",
+      "b --+"
+     ],
+     "deeper": {
+      "prompt": "Suppose the line `b = new Player();` were added at the very end. What would this call return?",
+      "input": "b.report()",
+      "answer": {
+       "kind": "value",
+       "expected": "\"0 of 7\"",
+       "commonWrong": [
+        {
+         "text": "7 of 7",
+         "why": "`b` would refer to a new player, whose `points` start at 0."
+        },
+        {
+         "text": "0 of 0",
+         "why": "Making a new player doesn't reset `total`. It is set to 0 only once, not for each object."
+        }
+       ]
+      },
+      "explanation": "The new player has its own `points`, which start at 0. The shared `total` keeps its value.",
+      "check": {
+       "replace": [
+        [
+         "b.score(4);",
+         "b.score(4);\nb = new Player();"
+        ]
+       ]
+      }
+     }
+    },
+    {
+     "id": "mistake",
+     "type": "logical-error",
+     "intro": "Each player should have their own points, and `total` should count the points of all players.",
+     "change": [
+      [
+       "private int points",
+       "private static int points"
+      ]
+     ],
+     "prompt": "The code doesn't do this. What is the mistake?",
+     "answer": {
+      "kind": "explain",
+      "model": "`points` is `static`, so all players share it. It should be an instance variable, so that each player has their own.",
+      "lookFor": [
+       "Did you say that `points` shouldn't be `static`?",
+       "Did you say that all players share it now?"
+      ],
+      "slips": [
+       {
+        "says": "`total` shouldn't be `static`.",
+        "why": "`total` is meant to count everyone's points, so sharing it is right."
+       },
+       {
+        "says": "`points` should be set to 0 in a constructor.",
+        "why": "It would still be shared, so making a second player would erase the first one's points."
+       }
+      ]
+     },
+     "deeper": {
+      "prompt": "What does this call return, with the mistake still in the code?",
+      "input": "a.report()",
+      "answer": {
+       "kind": "value",
+       "expected": "\"7 of 7\"",
+       "commonWrong": [
+        {
+         "text": "3 of 7",
+         "why": "`points` is shared here, so the 4 that `b` scored is added to it as well."
+        },
+        {
+         "text": "4 of 7",
+         "why": "`+=` adds the 4 to the 3 that is already there."
+        }
+       ]
+      },
+      "explanation": "Both variables are shared, and both get the 3 and the 4."
+     }
+    }
+   ],
+   "proofs": [
+    {
+     "claim": "With a constructor that sets a static points to 0, a second player erases the first one's points.",
+     "replace": [
+      [
+       "private int points = 0;",
+       "private static int points;\n    public Player() { points = 0; }"
+      ]
+     ],
+     "run": "Player a = new Player(); a.score(3); Player b = new Player(); System.out.print(a.report());",
+     "expected": "0 of 3"
+    }
+   ],
+   "followUp": {
+    "code": [
+     "public class Ticket",
+     "{",
+     "    private static int next = 1;",
+     "    private int number;",
+     "",
+     "    public Ticket()",
+     "    {",
+     "        number = next;",
+     "        next++;",
+     "    }",
+     "",
+     "    public int getNumber()",
+     "    {",
+     "        return number;",
+     "    }",
+     "}"
+    ],
+    "usage": [
+     "Ticket a = new Ticket();",
+     "Ticket b = new Ticket();"
+    ],
+    "question": {
+     "id": "follow-up",
+     "type": "code-tracing",
+     "prompt": "What does this call return?",
+     "input": "b.getNumber()",
+     "answer": {
+      "kind": "value",
+      "expected": "2",
+      "commonWrong": [
+       {
+        "text": "1",
+        "why": "`next` is shared by all tickets. Making the first ticket already changed it to 2."
+       },
+       {
+        "text": "3",
+        "why": "`number` is set before `next++` runs. Later changes to `next` don't change it."
+       }
+      ]
+     },
+     "explanation": "The first ticket gets 1, and `next` becomes 2. The second ticket copies that 2 into its own `number`."
+    }
+   }
+  },
+  {
+   "id": "short-words",
+   "status": "draft",
+   "level": 2,
+   "title": "Tidying a list",
+   "topics": [
+    "4.8",
+    "4.10"
+   ],
+   "trap": "Removing an element moves every later element down one index, so a loop that also adds 1 to the index skips one.",
+   "intro": "This method is meant to remove every word with fewer than four letters.",
+   "code": [
+    "public static void clean(",
+    "    ArrayList<String> words)",
+    "{",
+    "    for (int i = 0; i < words.size(); i++)",
+    "    {",
+    "        if (words.get(i).length() < 4)",
+    "        {",
+    "            words.remove(i);",
+    "        }",
+    "    }",
+    "}"
+   ],
+   "usage": [
+    "ArrayList<String> list =",
+    "    new ArrayList<String>();",
+    "list.add(\"sun\");",
+    "list.add(\"sky\");",
+    "list.add(\"moon\");",
+    "clean(list);"
+   ],
+   "takeaway": "After `remove()`, every later element moves down one index. Check whether the loop still looks at the one that moved.",
+   "questions": [
+    {
+     "id": "left",
+     "type": "logical-error",
+     "prompt": "How many words are in `list` after this code runs?",
+     "input": "list.size()",
+     "answer": {
+      "kind": "value",
+      "expected": "2",
+      "commonWrong": [
+       {
+        "text": "1",
+        "why": "That is what the method is meant to leave. But when `\"sun\"` is removed, `\"sky\"` moves to index 0, and the loop goes on to index 1."
+       },
+       {
+        "text": "3",
+        "why": "`\"sun\"` has three letters, so it is removed. The method changes the same list that `list` refers to."
+       }
+      ]
+     },
+     "explanation": "`\"sun\"` is removed, so `\"sky\"` moves to index 0. Then `i` becomes 1, which is now the index of `\"moon\"`. `\"sky\"` is never checked.",
+     "picture": [
+      "index     0      1      2",
+      "i = 0     sun    sky    moon    removes sun",
+      "i = 1     sky    moon           checks moon"
+     ],
+     "deeper": {
+      "prompt": "Suppose the words were added in the order `\"sun\"`, `\"moon\"`, `\"sky\"`. How many words would be in `list` after this code runs?",
+      "input": "list.size()",
+      "answer": {
+       "kind": "value",
+       "expected": "1",
+       "commonWrong": [
+        {
+         "text": "2",
+         "why": "Removing `\"sun\"` makes the loop skip `\"moon\"`, not `\"sky\"`. `\"sky\"` is at index 1 when `i` is 1."
+        },
+        {
+         "text": "0",
+         "why": "`\"moon\"` has four letters, and `4 < 4` is false."
+        }
+       ]
+      },
+      "explanation": "After `\"sun\"` is removed, the list is `\"moon\"`, `\"sky\"`. The loop skips `\"moon\"`, which was meant to stay anyway, and then removes `\"sky\"`.",
+      "check": {
+       "replace": [
+        [
+         "list.add(\"sky\");\nlist.add(\"moon\");",
+         "list.add(\"moon\");\nlist.add(\"sky\");"
+        ]
+       ]
+      }
+     }
+    },
+    {
+     "id": "steps",
+     "type": "code-tracing",
+     "change": [
+      [
+       "    for (int i = 0; i < words.size(); i++)\n",
+       "    int i = 0;\n\n    while (i < words.size())\n"
+      ],
+      [
+       "            words.remove(i);\n        }",
+       "            words.remove(i);\n        }\n        else\n        {\n            i++;\n        }"
+      ]
+     ],
+     "prompt": "How many times does the line `i++;` run?",
+     "answer": {
+      "kind": "value",
+      "expected": "1",
+      "commonWrong": [
+       {
+        "text": "3",
+        "why": "`i++` is in the `else`, so it doesn't run when a word is removed."
+       },
+       {
+        "text": "2",
+        "why": "Both `\"sun\"` and `\"sky\"` are removed, so only one word reaches the `else`."
+       },
+       {
+        "text": "0",
+        "why": "`\"moon\"` has four letters, so the condition is false and the `else` runs."
+       }
+      ]
+     },
+     "explanation": "`\"sun\"` and `\"sky\"` are both removed while `i` is 0. Only `\"moon\"` reaches the `else`.",
+     "check": {
+      "replace": [
+       [
+        "            i++;",
+        "            i++;\n            System.out.print(i);"
+       ]
+      ],
+      "run": "System.out.print(\"\");"
+     },
+     "deeper": {
+      "prompt": "Why does `i` have to stay the same after a word is removed?",
+      "answer": {
+       "kind": "explain",
+       "model": "Removing a word moves the next one into the same index. If `i` went up, that word would never be checked.",
+       "lookFor": [
+        "Did you say the next word moves into index `i`?",
+        "Did you say that word would be skipped otherwise?"
+       ],
+       "slips": [
+        {
+         "says": "Because `i` would go past the end of the list.",
+         "why": "The condition `i < words.size()` is tested before every pass, so that can't happen. The problem would be a skipped word."
+        }
+       ]
+      }
+     }
+    },
+    {
+     "id": "skipped",
+     "type": "edge-cases",
+     "prompt": "For some lists, the method leaves a short word behind. What do all those lists have in common?",
+     "answer": {
+      "kind": "explain",
+      "model": "They have at least two short words next to each other. The second one moves into the index that was just checked.",
+      "lookFor": [
+       "Did you say that short words are next to each other?",
+       "Did you describe every such list, not only one example?"
+      ],
+      "slips": [
+       {
+        "says": "They have more than one short word.",
+        "why": "`\"sun\"`, `\"moon\"`, `\"sky\"` has two short words, and both are removed. They have to be next to each other."
+       },
+       {
+        "says": "They have a short word at the end.",
+        "why": "A short word at the end is removed, unless the word just before it was removed too."
+       }
+      ]
+     },
+     "deeper": {
+      "prompt": "Suppose `\"sea\"` were added instead of `\"moon\"`. How many words would be in `list` after this code runs?",
+      "input": "list.size()",
+      "answer": {
+       "kind": "value",
+       "expected": "1",
+       "commonWrong": [
+        {
+         "text": "0",
+         "why": "Removing `\"sun\"` moves `\"sky\"` to index 0, and the loop never goes back there."
+        },
+        {
+         "text": "2",
+         "why": "After `\"sun\"` is removed, `\"sea\"` is at index 1, so it is checked and removed too."
+        }
+       ]
+      },
+      "explanation": "`\"sun\"` is removed, then `i` becomes 1 and `\"sea\"` is removed. `\"sky\"` is left at index 0.",
+      "check": {
+       "replace": [
+        [
+         "\"moon\"",
+         "\"sea\""
+        ]
+       ]
+      }
+     }
+    }
+   ],
+   "followUp": {
+    "code": [
+     "ArrayList<Integer> nums =",
+     "    new ArrayList<Integer>();",
+     "nums.add(5);",
+     "nums.add(6);",
+     "nums.add(7);",
+     "nums.add(8);",
+     "",
+     "for (int i = 0; i < nums.size(); i++)",
+     "{",
+     "    nums.remove(i);",
+     "}",
+     "",
+     "System.out.println(nums);"
+    ],
+    "question": {
+     "id": "follow-up",
+     "type": "output-prediction",
+     "prompt": "What does this code print?",
+     "answer": {
+      "kind": "output",
+      "expected": "[6, 8]",
+      "commonWrong": [
+       {
+        "text": "[]",
+        "why": "Each removal moves the later numbers down one index, so the loop skips every second number."
+       },
+       {
+        "text": "[7, 8]",
+        "why": "After 5 is removed, `i` is 1. The number at index 1 is then 7, not 6."
+       }
+      ]
+     },
+     "explanation": "The first pass removes 5, which leaves `[6, 7, 8]`. The second pass removes index 1, which is 7. Then `i` is 2 and the size is 2, so the loop ends."
+    }
+   }
+  },
+  {
+   "id": "digit-loop",
+   "status": "draft",
+   "level": 2,
+   "title": "Taking a number apart",
+   "topics": [
+    "1.3",
+    "2.7",
+    "2.9"
+   ],
+   "trap": "% 10 gives the last digit and / 10 removes it, so the order of the two lines and the moment the loop stops both matter.",
+   "code": [
+    "int n = 352;",
+    "int result = 0;",
+    "",
+    "while (n > 0)",
+    "{",
+    "    result += n % 10;",
+    "    n /= 10;",
+    "}"
+   ],
+   "takeaway": "`n % 10` is the last digit, and `n /= 10` removes it. Check which of the two happens first.",
+   "questions": [
+    {
+     "id": "purpose",
+     "type": "algorithm-recognition",
+     "prompt": "Suppose `n` could start as any positive number. What would `result` be when the loop ends? Answer in one sentence.",
+     "answer": {
+      "kind": "explain",
+      "model": "It would be the sum of the digits of `n`.",
+      "lookFor": [
+       "Did you say sum?",
+       "Did you say digits?"
+      ],
+      "slips": [
+       {
+        "says": "The number of digits in `n`.",
+        "why": "For 352, `result` is 10, not 3. The loop adds each digit, not 1."
+       },
+       {
+        "says": "The last digit of `n`.",
+        "why": "For 352, that would be 2, but the loop goes on until `n` is 0."
+       }
+      ]
+     },
+     "deeper": {
+      "prompt": "Suppose `n` started at -25. What would `result` be when the loop ends?",
+      "input": "result",
+      "answer": {
+       "kind": "value",
+       "expected": "0",
+       "commonWrong": [
+        {
+         "text": "7",
+         "why": "The loop never starts, because `-25 > 0` is false."
+        },
+        {
+         "text": "-7",
+         "why": "`n % 10` would be -5, but the loop never starts, because `-25 > 0` is false."
+        }
+       ]
+      },
+      "explanation": "`-25 > 0` is false, so the body never runs and `result` keeps its first value.",
+      "check": {
+       "replace": [
+        [
+         "n = 352",
+         "n = -25"
+        ]
+       ]
+      }
+     }
+    },
+    {
+     "id": "table",
+     "type": "code-tracing",
+     "change": [
+      [
+       "    result += n % 10;\n    n /= 10;",
+       "    n /= 10;\n    result += n % 10;\n    // checkpoint"
+      ]
+     ],
+     "prompt": "Fill in the table with the values each time the code reaches `// checkpoint`. Use one row for each pass of the loop.",
+     "answer": {
+      "kind": "trace",
+      "columns": [
+       "n",
+       "result"
+      ],
+      "rows": [
+       [
+        "35",
+        "5"
+       ],
+       [
+        "3",
+        "8"
+       ],
+       [
+        "0",
+        "8"
+       ]
+      ],
+      "commonWrong": [
+       {
+        "rows": [
+         [
+          "35",
+          "2"
+         ],
+         [
+          "3",
+          "7"
+         ],
+         [
+          "0",
+          "10"
+         ]
+        ],
+        "why": "Here `n /= 10` runs before `n % 10` is used, so the 2 is gone before it can be added."
+       },
+       {
+        "rows": [
+         [
+          "35",
+          "5"
+         ],
+         [
+          "3",
+          "8"
+         ]
+        ],
+        "why": "Your rows are right, but one is missing. When `n` is 3, `3 > 0` is true, so the body runs once more."
+       }
+      ]
+     },
+     "explanation": "In each pass, `n` loses its last digit first. Then the last digit of what is left is added, so the 2 is never added. In the last pass, `n` is 0 and adds nothing.",
+     "deeper": {
+      "prompt": "Suppose `n` could start as any positive number. For which numbers would `result` still be the sum of all the digits?",
+      "answer": {
+       "kind": "explain",
+       "model": "Numbers that end in 0. The last digit is the only one that is never added, and leaving out a 0 changes nothing.",
+       "lookFor": [
+        "Did you say the number has to end in 0?",
+        "Did you describe every such number, not only one example?"
+       ],
+       "slips": [
+        {
+         "says": "Numbers with only one digit.",
+         "why": "For 7, `n` becomes 0 before anything is added, so `result` is 0."
+        },
+        {
+         "says": "No numbers, because a digit is always left out.",
+         "why": "For 350, the digit left out is 0, so `result` is still 8."
+        }
+       ]
+      }
+     }
+    },
+    {
+     "id": "rebuild",
+     "type": "output-prediction",
+     "change": [
+      [
+       "n = 352",
+       "n = 120"
+      ],
+      [
+       "result += n % 10;",
+       "result = result * 10 + n % 10;"
+      ]
+     ],
+     "prompt": "What is the value of `result` when the loop ends?",
+     "input": "result",
+     "answer": {
+      "kind": "value",
+      "expected": "21",
+      "commonWrong": [
+       {
+        "text": "3",
+        "why": "`result` is multiplied by 10 before each digit is added, so this isn't a plain sum."
+       },
+       {
+        "text": "120",
+        "why": "The last digit of `n` is taken first, so the digits don't come out in the same order."
+       },
+       {
+        "text": "210",
+        "why": "The first digit taken is 0. `0 * 10 + 0` is still 0, so it leaves no digit in `result`."
+       }
+      ]
+     },
+     "explanation": "`result` goes from 0 to 0, then 2, then 21. The digits come out in reverse order, and the 0 at the front disappears.",
+     "deeper": {
+      "prompt": "Suppose `n` could start as any positive number. For which numbers would `result` end up equal to that number?",
+      "answer": {
+       "kind": "explain",
+       "model": "Numbers that read the same forward and backward, such as 121.",
+       "lookFor": [
+        "Did you say that the digits are the same in both directions?",
+        "Did you describe every such number, not only one example?"
+       ],
+       "slips": [
+        {
+         "says": "Numbers with only one digit.",
+         "why": "Those work, but so do longer ones. For 121, `result` is 121."
+        },
+        {
+         "says": "Numbers that don't end in 0.",
+         "why": "For 12, `result` is 21."
+        }
+       ]
+      }
+     }
+    }
+   ],
+   "proofs": [
+    {
+     "claim": "352 gives 10.",
+     "run": "System.out.print(result);",
+     "expected": "10"
+    },
+    {
+     "claim": "With the lines swapped, 7 gives 0.",
+     "replace": [
+      [
+       "    result += n % 10;\n    n /= 10;",
+       "    n /= 10;\n    result += n % 10;"
+      ],
+      [
+       "352",
+       "7"
+      ]
+     ],
+     "run": "System.out.print(result);",
+     "expected": "0"
+    },
+    {
+     "claim": "With the lines swapped, 350 gives 8.",
+     "replace": [
+      [
+       "    result += n % 10;\n    n /= 10;",
+       "    n /= 10;\n    result += n % 10;"
+      ],
+      [
+       "352",
+       "350"
+      ]
+     ],
+     "run": "System.out.print(result);",
+     "expected": "8"
+    },
+    {
+     "claim": "Rebuilding 121 gives 121.",
+     "replace": [
+      [
+       "352",
+       "121"
+      ],
+      [
+       "result += n % 10;",
+       "result = result * 10 + n % 10;"
+      ]
+     ],
+     "run": "System.out.print(result);",
+     "expected": "121"
+    },
+    {
+     "claim": "Rebuilding 12 gives 21.",
+     "replace": [
+      [
+       "352",
+       "12"
+      ],
+      [
+       "result += n % 10;",
+       "result = result * 10 + n % 10;"
+      ]
+     ],
+     "run": "System.out.print(result);",
+     "expected": "21"
+    }
+   ],
+   "followUp": {
+    "code": [
+     "int n = 20;",
+     "int count = 0;",
+     "",
+     "while (n > 1)",
+     "{",
+     "    n /= 2;",
+     "    count++;",
+     "}"
+    ],
+    "question": {
+     "id": "follow-up",
+     "type": "code-tracing",
+     "prompt": "What is the value of `count` when the loop ends?",
+     "input": "count",
+     "answer": {
+      "kind": "value",
+      "expected": "4",
+      "commonWrong": [
+       {
+        "text": "5",
+        "why": "The loop stops when `n` is 1, because `1 > 1` is false. It doesn't go on to 0."
+       },
+       {
+        "text": "3",
+        "why": "`5 / 2` is 2, and `2 > 1` is true, so the body runs once more."
+       }
+      ]
+     },
+     "explanation": "`n` goes from 20 to 10, 5, 2 and 1. That takes four passes."
+    }
+   }
+  },
+  {
+   "id": "room-seats",
+   "status": "draft",
+   "level": 2,
+   "title": "Seats in a room",
+   "topics": [
+    "3.4",
+    "3.8",
+    "3.9"
+   ],
+   "trap": "Inside a method, a parameter or local variable hides an instance variable with the same name.",
+   "code": [
+    "public class Room",
+    "{",
+    "    private int seats;",
+    "",
+    "    public Room(int seats)",
+    "    {",
+    "        seats = seats;",
+    "    }",
+    "",
+    "    public void addSeats(int n)",
+    "    {",
+    "        seats += n;",
+    "    }",
+    "",
+    "    public int getSeats()",
+    "    {",
+    "        return seats;",
+    "    }",
+    "}"
+   ],
+   "usage": [
+    "Room r = new Room(20);",
+    "r.addSeats(5);"
+   ],
+   "takeaway": "When two variables have the same name, the plain name means the parameter or local variable. `this.` reaches the one that belongs to the object.",
+   "questions": [
+    {
+     "id": "total",
+     "type": "logical-error",
+     "prompt": "What does this call return?",
+     "input": "r.getSeats()",
+     "answer": {
+      "kind": "value",
+      "expected": "5",
+      "commonWrong": [
+       {
+        "text": "25",
+        "why": "In the constructor, both sides of `seats = seats` are the parameter. The 20 is never stored in the object."
+       },
+       {
+        "text": "20",
+        "why": "The 20 is never stored in the object, but `addSeats()` does add 5."
+       },
+       {
+        "text": "0",
+        "why": "The object's `seats` starts at 0, but `addSeats()` then adds 5 to it."
+       }
+      ]
+     },
+     "explanation": "`seats = seats` copies the parameter to itself, so the object's `seats` stays 0. In `addSeats()`, nothing else is called `seats`, so the 5 is added to the object's variable.",
+     "deeper": {
+      "prompt": "Changing one line would make the constructor work. Write the new line.",
+      "answer": {
+       "kind": "explain",
+       "code": true,
+       "model": "`this.seats = seats;`",
+       "lookFor": [
+        "Is `this.seats` on the left side?",
+        "Is the parameter `seats` on the right side?"
+       ],
+       "slips": [
+        {
+         "says": "`seats = this.seats;`",
+         "why": "That copies the object's 0 into the parameter. The object still doesn't get the 20."
+        },
+        {
+         "says": "`int seats = seats;`",
+         "why": "That doesn't compile, because the constructor already has a variable called `seats`."
+        }
+       ]
+      }
+     }
+    },
+    {
+     "id": "adding",
+     "type": "code-tracing",
+     "change": [
+      [
+       "        seats = seats;",
+       "        this.seats = seats;"
+      ],
+      [
+       "addSeats(int n)",
+       "addSeats(int seats)"
+      ],
+      [
+       "seats += n;",
+       "seats += seats;"
+      ]
+     ],
+     "prompt": "What does this call return?",
+     "input": "r.getSeats()",
+     "answer": {
+      "kind": "value",
+      "expected": "20",
+      "commonWrong": [
+       {
+        "text": "25",
+        "why": "In `addSeats()`, plain `seats` is the parameter. The 5 never reaches the object."
+       },
+       {
+        "text": "10",
+        "why": "`seats += seats` makes the parameter 10, but `getSeats()` returns the object's variable."
+       },
+       {
+        "text": "40",
+        "why": "`seats += seats` doubles the parameter, not the object's variable."
+       }
+      ]
+     },
+     "explanation": "The constructor stores 20 in the object. In `addSeats()`, both `seats` are the parameter, which goes from 5 to 10 and is then gone.",
+     "deeper": {
+      "prompt": "Suppose `seats += seats` were changed to `this.seats += this.seats`. What would this call return?",
+      "input": "r.getSeats()",
+      "answer": {
+       "kind": "value",
+       "expected": "40",
+       "commonWrong": [
+        {
+         "text": "25",
+         "why": "The parameter isn't used at all now. The object's variable is added to itself."
+        },
+        {
+         "text": "20",
+         "why": "With `this.`, the line changes the object's variable, not the parameter."
+        }
+       ]
+      },
+      "explanation": "The object's `seats` is 20, and `20 + 20` is 40. The 5 is never used.",
+      "check": {
+       "replace": [
+        [
+         "seats += seats;",
+         "this.seats += this.seats;"
+        ]
+       ]
+      }
+     }
+    },
+    {
+     "id": "without",
+     "type": "references",
+     "change": [
+      [
+       "Room(int seats)",
+       "Room(int s)"
+      ],
+      [
+       "seats = seats;",
+       "seats = s;"
+      ]
+     ],
+     "prompt": "The constructor stores the 20 correctly without using `this`. Why does that work here?",
+     "answer": {
+      "kind": "explain",
+      "model": "The parameter is called `s`, so nothing in the constructor hides the instance variable. Plain `seats` can only mean the object's variable.",
+      "lookFor": [
+       "Did you say that the parameter has a different name?",
+       "Did you say that `seats` therefore means the object's variable?"
+      ],
+      "slips": [
+       {
+        "says": "Java always uses the instance variable when `this` is left out.",
+        "why": "Not if a parameter or local variable has the same name. Then the plain name means that one."
+       },
+       {
+        "says": "`this` is needed only in methods, not in constructors.",
+        "why": "The rule is the same in both. What matters is whether the names clash."
+       }
+      ]
+     },
+     "deeper": {
+      "prompt": "Suppose `seats += n` were changed to `int seats = n`. What would this call return?",
+      "input": "r.getSeats()",
+      "answer": {
+       "kind": "value",
+       "expected": "20",
+       "commonWrong": [
+        {
+         "text": "25",
+         "why": "Nothing is added now. The line makes a new local variable."
+        },
+        {
+         "text": "5",
+         "why": "`int` declares a new local variable called `seats`. The object's variable doesn't change."
+        }
+       ]
+      },
+      "explanation": "Writing `int` makes a new local variable that is gone when `addSeats()` ends. The object's `seats` stays 20.",
+      "check": {
+       "replace": [
+        [
+         "seats += n;",
+         "int seats = n;"
+        ]
+       ]
+      }
+     }
+    }
+   ],
+   "proofs": [
+    {
+     "claim": "this.seats = seats gives 25.",
+     "replace": [
+      [
+       "        seats = seats;",
+       "        this.seats = seats;"
+      ]
+     ],
+     "useUsage": true,
+     "run": "System.out.print(r.getSeats());",
+     "expected": "25"
+    }
+   ],
+   "followUp": {
+    "code": [
+     "public class Lamp",
+     "{",
+     "    private int brightness = 10;",
+     "",
+     "    public void turnOff()",
+     "    {",
+     "        int brightness = 0;",
+     "    }",
+     "",
+     "    public int getBrightness()",
+     "    {",
+     "        return brightness;",
+     "    }",
+     "}"
+    ],
+    "usage": [
+     "Lamp lamp = new Lamp();",
+     "lamp.turnOff();"
+    ],
+    "question": {
+     "id": "follow-up",
+     "type": "code-tracing",
+     "prompt": "What does this call return?",
+     "input": "lamp.getBrightness()",
+     "answer": {
+      "kind": "value",
+      "expected": "10",
+      "commonWrong": [
+       {
+        "text": "0",
+        "why": "`int brightness = 0` makes a new local variable. The object's variable doesn't change."
+       }
+      ]
+     },
+     "explanation": "The word `int` declares a second variable inside `turnOff()`. It is gone when the method ends, and the object's `brightness` is still 10."
+    }
+   }
+  },
+  {
+   "id": "grid-line",
+   "status": "draft",
+   "level": 2,
+   "title": "A line through a grid",
+   "topics": [
+    "4.11",
+    "4.12",
+    "4.13"
+   ],
+   "trap": "In grid[a][b], a is the row and b is the column. grid.length counts rows, not columns.",
+   "code": [
+    "public static int calc(int[][] grid, int k)",
+    "{",
+    "    int sum = 0;",
+    "",
+    "    for (int i = 0; i < grid.length; i++)",
+    "    {",
+    "        sum += grid[i][k];",
+    "    }",
+    "",
+    "    return sum;",
+    "}"
+   ],
+   "usage": [
+    "int[][] grid = {{1, 2, 3},",
+    "                {4, 5, 6}};"
+   ],
+   "takeaway": "In `grid[a][b]`, `a` is the row and `b` is the column. Ask which one the loop changes and which one stays the same.",
+   "questions": [
+    {
+     "id": "call",
+     "type": "code-tracing",
+     "prompt": "What does this call return?",
+     "input": "calc(grid, 1)",
+     "answer": {
+      "kind": "value",
+      "expected": "7",
+      "commonWrong": [
+       {
+        "text": "15",
+        "why": "That adds up row 1. Here `k` is the second index, so it chooses a column."
+       },
+       {
+        "text": "5",
+        "why": "That adds up column 0. The first column has index 0, so index 1 is the second column."
+       }
+      ]
+     },
+     "explanation": "`i` goes through the rows, and `k` stays 1. So the method adds `grid[0][1]`, which is 2, and `grid[1][1]`, which is 5.",
+     "picture": [
+      "        0   1   2",
+      "row 0   1  [2]  3",
+      "row 1   4  [5]  6"
+     ],
+     "deeper": {
+      "prompt": "What does this call return? If it causes an error, tap Error.",
+      "input": "calc(grid, 2)",
+      "answer": {
+       "kind": "value",
+       "expected": "9",
+       "canError": true,
+       "commonWrong": [
+        {
+         "error": true,
+         "why": "There are only two rows, but `k` chooses a column, and column 2 exists."
+        },
+        {
+         "text": "7",
+         "why": "That is column 1. Column 2 is the last one."
+        }
+       ]
+      },
+      "explanation": "Column 2 holds 3 and 6."
+     }
+    },
+    {
+     "id": "row",
+     "type": "logical-error",
+     "change": [
+      [
+       "grid[i][k]",
+       "grid[k][i]"
+      ]
+     ],
+     "prompt": "What does this call return?",
+     "input": "calc(grid, 1)",
+     "answer": {
+      "kind": "value",
+      "expected": "9",
+      "commonWrong": [
+       {
+        "text": "15",
+        "why": "The loop runs `grid.length` times, which is 2, the number of rows. It never reaches the 6."
+       },
+       {
+        "text": "7",
+        "why": "`k` is the first index here, so it chooses a row, not a column."
+       }
+      ]
+     },
+     "explanation": "`k` chooses row 1, and `i` goes through its columns. But `grid.length` is 2, so only 4 and 5 are added.",
+     "deeper": {
+      "prompt": "The method is meant to add up all of row `k`. Change the loop condition so that it works for every grid.",
+      "answer": {
+       "kind": "explain",
+       "code": true,
+       "model": "`i < grid[0].length`. `grid[k].length` works too.",
+       "lookFor": [
+        "Does your condition use the number of columns?",
+        "Does it work for grids of other sizes?"
+       ],
+       "slips": [
+        {
+         "says": "`i < grid.length + 1`",
+         "why": "That works for this grid only because it has one more column than rows. A grid with two rows and two columns would cause an error."
+        },
+        {
+         "says": "`i <= grid.length`",
+         "why": "That works only when there is exactly one more column than rows."
+        }
+       ]
+      }
+     }
+    },
+    {
+     "id": "largest",
+     "type": "edge-cases",
+     "prompt": "Suppose the grid had 2 rows and 5 columns. What is the largest `k` that would work without an error? Type a number.",
+     "answer": {
+      "kind": "value",
+      "expected": "4",
+      "commonWrong": [
+       {
+        "text": "1",
+        "why": "That is the largest row index. `k` is the second index, so it chooses a column."
+       },
+       {
+        "text": "5",
+        "why": "There are 5 columns, but their indexes go from 0 to 4."
+       }
+      ]
+     },
+     "explanation": "`k` is used as a column index. With 5 columns, those indexes go from 0 to 4.",
+     "check": {
+      "run": "int[][] g = new int[2][5]; for (int k = 0; k < 9; k++) { try { calc(g, k); } catch (Exception e) { System.out.print(k - 1); break; } }"
+     },
+     "deeper": {
+      "prompt": "Suppose the grid had 2 rows and 5 columns. How many numbers would the method add up?",
+      "answer": {
+       "kind": "value",
+       "expected": "2",
+       "commonWrong": [
+        {
+         "text": "5",
+         "why": "The loop goes through the rows, and there are 2 of them."
+        },
+        {
+         "text": "10",
+         "why": "There is only one loop, so the method takes one number from each row, not the whole grid."
+        }
+       ]
+      },
+      "explanation": "The loop runs once for each row and adds one number from it.",
+      "check": {
+       "run": "int[][] g = {{1, 1, 1, 1, 1}, {1, 1, 1, 1, 1}}; System.out.print(calc(g, 0));"
+      }
+     }
+    }
+   ],
+   "proofs": [
+    {
+     "claim": "i < grid[0].length adds up all of row 1.",
+     "replace": [
+      [
+       "grid[i][k]",
+       "grid[k][i]"
+      ],
+      [
+       "grid.length",
+       "grid[0].length"
+      ]
+     ],
+     "useUsage": true,
+     "run": "System.out.print(calc(grid, 1));",
+     "expected": "15"
+    },
+    {
+     "claim": "i < grid[k].length adds up all of row 1.",
+     "replace": [
+      [
+       "grid[i][k]",
+       "grid[k][i]"
+      ],
+      [
+       "grid.length",
+       "grid[k].length"
+      ]
+     ],
+     "useUsage": true,
+     "run": "System.out.print(calc(grid, 1));",
+     "expected": "15"
+    },
+    {
+     "claim": "grid.length + 1 fails for a grid with two rows and two columns.",
+     "replace": [
+      [
+       "grid[i][k]",
+       "grid[k][i]"
+      ],
+      [
+       "i < grid.length",
+       "i < grid.length + 1"
+      ]
+     ],
+     "run": "try { calc(new int[2][2], 0); } catch (ArrayIndexOutOfBoundsException e) { System.out.print(\"error\"); }",
+     "expected": "error"
+    },
+    {
+     "claim": "i <= grid.length works for this grid.",
+     "replace": [
+      [
+       "grid[i][k]",
+       "grid[k][i]"
+      ],
+      [
+       "i < grid.length",
+       "i <= grid.length"
+      ]
+     ],
+     "useUsage": true,
+     "run": "System.out.print(calc(grid, 1));",
+     "expected": "15"
+    }
+   ],
+   "followUp": {
+    "code": [
+     "int[][] g = {{1, 2, 3}, {4, 5, 6}};",
+     "",
+     "for (int c = 0; c < g[0].length; c++)",
+     "{",
+     "    for (int r = 0; r < g.length; r++)",
+     "    {",
+     "        System.out.print(g[r][c]);",
+     "    }",
+     "}"
+    ],
+    "question": {
+     "id": "follow-up",
+     "type": "output-prediction",
+     "prompt": "What does this code print?",
+     "answer": {
+      "kind": "output",
+      "expected": "142536",
+      "commonWrong": [
+       {
+        "text": "123456",
+        "why": "The outer loop goes through the columns, so the code finishes one column before it starts the next."
+       },
+       {
+        "text": "1425",
+        "why": "`g[0].length` is 3, the number of columns, so the outer loop runs three times."
+       }
+      ]
+     },
+     "explanation": "While `c` is 0, the inner loop prints 1 and 4. Then come columns 1 and 2."
+    }
+   }
+  },
+  {
+   "id": "find-spot",
+   "status": "draft",
+   "level": 2,
+   "title": "Finding a number",
+   "topics": [
+    "2.9",
+    "4.5"
+   ],
+   "trap": "A loop that only stores a match keeps going, so a later match replaces an earlier one.",
+   "code": [
+    "public static int find(int[] nums, int goal)",
+    "{",
+    "    int spot = -1;",
+    "",
+    "    for (int i = 0; i < nums.length; i++)",
+    "    {",
+    "        if (nums[i] == goal)",
+    "        {",
+    "            spot = i;",
+    "        }",
+    "    }",
+    "",
+    "    return spot;",
+    "}"
+   ],
+   "takeaway": "When a loop finds a match, check whether it stops there or keeps looking.",
+   "questions": [
+    {
+     "id": "call",
+     "type": "code-tracing",
+     "prompt": "What does this call return?",
+     "input": "find(new int[]{4, 7, 4, 9}, 4)",
+     "answer": {
+      "kind": "value",
+      "expected": "2",
+      "commonWrong": [
+       {
+        "text": "0",
+        "why": "Finding a match doesn't stop the loop. The 4 at index 2 replaces the earlier result."
+       },
+       {
+        "text": "4",
+        "why": "The method stores `i`, which is an index, not the number at that index."
+       },
+       {
+        "text": "3",
+        "why": "The loop reaches index 3, but `9 == 4` is false, so `spot` doesn't change there."
+       }
+      ]
+     },
+     "explanation": "`spot` becomes 0 at the first 4. The loop keeps going, and `spot` becomes 2 at the second 4.",
+     "deeper": {
+      "prompt": "What does this call return?",
+      "input": "find(new int[]{4, 7, 4, 9}, 5)",
+      "answer": {
+       "kind": "value",
+       "expected": "-1",
+       "commonWrong": [
+        {
+         "text": "0",
+         "why": "`spot` starts at -1, and no element is equal to 5, so nothing changes it."
+        },
+        {
+         "text": "3",
+         "why": "`spot` changes only when an element is equal to `goal`, not on every pass."
+        }
+       ]
+      },
+      "explanation": "No element is equal to 5, so `spot` keeps its first value."
+     }
+    },
+    {
+     "id": "return",
+     "type": "comparing-solutions",
+     "change": [
+      [
+       "    int spot = -1;\n\n",
+       ""
+      ],
+      [
+       "spot = i;",
+       "return i;"
+      ],
+      [
+       "return spot;",
+       "return -1;"
+      ]
+     ],
+     "prompt": "What does this call return?",
+     "input": "find(new int[]{2, 6, 8, 6}, 6)",
+     "answer": {
+      "kind": "value",
+      "expected": "1",
+      "commonWrong": [
+       {
+        "text": "3",
+        "why": "`return` ends the method right away, so the 6 at index 3 is never reached."
+       },
+       {
+        "text": "-1",
+        "why": "`return -1` is after the loop. It runs only if no element was equal to `goal`."
+       },
+       {
+        "text": "6",
+        "why": "The method returns `i`, which is an index, not the number at that index."
+       }
+      ]
+     },
+     "explanation": "The first 6 is at index 1. `return i` ends the method there, so the rest of the array isn't checked.",
+     "deeper": {
+      "prompt": "Suppose the line `return -1;` were also added inside the loop, right after the `if` block. What would this call return?",
+      "input": "find(new int[]{2, 6, 8, 6}, 6)",
+      "answer": {
+       "kind": "value",
+       "expected": "-1",
+       "commonWrong": [
+        {
+         "text": "1",
+         "why": "The 2 at index 0 isn't equal to 6, so the added `return -1` would end the method in the first pass."
+        },
+        {
+         "text": "3",
+         "why": "Any `return` ends the method, so the loop would never reach index 3."
+        }
+       ]
+      },
+      "explanation": "In the first pass, `2 == 6` is false. The added line would then end the method before it looks at index 1.",
+      "check": {
+       "replace": [
+        [
+         "            return i;\n        }",
+         "            return i;\n        }\n        return -1;"
+        ]
+       ]
+      }
+     }
+    },
+    {
+     "id": "greater",
+     "type": "summarizing",
+     "change": [
+      [
+       "nums[i] == goal",
+       "nums[i] > goal"
+      ]
+     ],
+     "prompt": "Suppose at least one number in the array is greater than `goal`. What does the method return? Answer in one sentence.",
+     "answer": {
+      "kind": "explain",
+      "model": "It returns the index of the last number that is greater than `goal`.",
+      "lookFor": [
+       "Did you say the last one?",
+       "Did you say it returns an index, not the number?"
+      ],
+      "slips": [
+       {
+        "says": "The index of the largest number.",
+        "why": "For `{9, 5}` and a `goal` of 3, it returns 1, although the largest number is at index 0."
+       },
+       {
+        "says": "The first number greater than `goal`.",
+        "why": "For `{9, 5}` and a `goal` of 3, it returns 1. That is the index of the last such number."
+       }
+      ]
+     },
+     "deeper": {
+      "prompt": "What does this call return?",
+      "input": "find(new int[]{3, 8, 6}, 8)",
+      "answer": {
+       "kind": "value",
+       "expected": "-1",
+       "commonWrong": [
+        {
+         "text": "1",
+         "why": "`8 > 8` is false, so the 8 doesn't count."
+        },
+        {
+         "text": "2",
+         "why": "`6 > 8` is false, so `spot` doesn't change there."
+        }
+       ]
+      },
+      "explanation": "No number in the array is greater than 8, so `spot` keeps its first value."
+     }
+    }
+   ],
+   "proofs": [
+    {
+     "claim": "For {9, 5} and 3, the greater-than version returns 1.",
+     "replace": [
+      [
+       "nums[i] == goal",
+       "nums[i] > goal"
+      ]
+     ],
+     "run": "System.out.print(find(new int[]{9, 5}, 3));",
+     "expected": "1"
+    }
+   ],
+   "followUp": {
+    "intro": "This method is meant to return true if the array contains a negative number.",
+    "code": [
+     "public static boolean hasNegative(int[] arr)",
+     "{",
+     "    boolean found = false;",
+     "",
+     "    for (int num : arr)",
+     "    {",
+     "        if (num < 0)",
+     "        {",
+     "            found = true;",
+     "        }",
+     "        else",
+     "        {",
+     "            found = false;",
+     "        }",
+     "    }",
+     "",
+     "    return found;",
+     "}"
+    ],
+    "question": {
+     "id": "follow-up",
+     "type": "logical-error",
+     "prompt": "What does this call return?",
+     "input": "hasNegative(new int[]{3, -2, 5})",
+     "answer": {
+      "kind": "value",
+      "expected": "false",
+      "commonWrong": [
+       {
+        "text": "true",
+        "why": "That is what it should return. But the loop keeps going after -2, and the 5 sets `found` back to false."
+       }
+      ]
+     },
+     "explanation": "`found` becomes true at -2. Then 5 is not negative, so the `else` sets `found` back to false."
+    }
+   }
+  },
+  {
+   "id": "age-range",
+   "status": "draft",
+   "level": 2,
+   "title": "Checking an age",
+   "topics": [
+    "2.5",
+    "2.6"
+   ],
+   "trap": "The opposite of < is >=, not >. Taking away a ! also swaps && and ||.",
+   "intro": "Both methods are meant to return true for ages from 13 to 19, including 13 and 19.",
+   "code": [
+    "// Solution 1",
+    "public static boolean checkA(int age)",
+    "{",
+    "    return !(age < 13 || age > 19);",
+    "}",
+    "",
+    "// Solution 2",
+    "public static boolean checkB(int age)",
+    "{",
+    "    return age > 13 && age < 19;",
+    "}"
+   ],
+   "takeaway": "To check a condition with `!`, test the values at the edges and one on each side of them.",
+   "questions": [
+    {
+     "id": "differ",
+     "type": "comparing-solutions",
+     "prompt": "For one age below 16, `checkA()` and `checkB()` return different results. Which age?",
+     "answer": {
+      "kind": "value",
+      "expected": "13",
+      "commonWrong": [
+       {
+        "text": "12",
+        "why": "Both methods return false for 12."
+       },
+       {
+        "text": "14",
+        "why": "Both methods return true for 14."
+       }
+      ]
+     },
+     "explanation": "`13 < 13` and `13 > 19` are both false, so `checkA()` returns true. `13 > 13` is false too, so `checkB()` returns false.",
+     "check": {
+      "run": "for (int age = 0; age < 16; age++) { if (checkA(age) != checkB(age)) { System.out.print(age); } }"
+     },
+     "deeper": {
+      "prompt": "Correct the condition in `checkB()`, without using `!`.",
+      "answer": {
+       "kind": "explain",
+       "code": true,
+       "model": "`age >= 13 && age <= 19`. `age > 12 && age < 20` works too.",
+       "lookFor": [
+        "Does your condition give true for 13 and 19?",
+        "Does it give false for 12 and 20?"
+       ],
+       "slips": [
+        {
+         "says": "`age >= 13 && age < 19`",
+         "why": "That corrects only one end. 19 would still give false."
+        }
+       ]
+      }
+     }
+    },
+    {
+     "id": "either",
+     "type": "logical-error",
+     "change": [
+      [
+       "age > 13 && age < 19",
+       "age >= 13 || age <= 19"
+      ]
+     ],
+     "prompt": "What does this call return?",
+     "input": "checkB(40)",
+     "answer": {
+      "kind": "value",
+      "expected": "true",
+      "commonWrong": [
+       {
+        "text": "false",
+        "why": "That is what it should return. But `40 >= 13` is true, and with `||` one true side is enough."
+       }
+      ]
+     },
+     "explanation": "`40 >= 13` is true, so the whole condition is true. It doesn't matter that `40 <= 19` is false.",
+     "deeper": {
+      "prompt": "Is there any age for which `checkB()` returns false? Explain why or why not.",
+      "answer": {
+       "kind": "explain",
+       "model": "No. Every age is at least 13 or at most 19, so at least one side is always true.",
+       "lookFor": [
+        "Did you say no?",
+        "Did you say that at least one side is always true?"
+       ],
+       "slips": [
+        {
+         "says": "Yes, ages below 13.",
+         "why": "For 5, `5 >= 13` is false, but `5 <= 19` is true, so it returns true."
+        }
+       ]
+      }
+     }
+    },
+    {
+     "id": "rewrite",
+     "type": "comparing-solutions",
+     "intro": "There is only one method this time.",
+     "change": [
+      [
+       "// Solution 1\n",
+       ""
+      ],
+      [
+       "!(age < 13 || age > 19)",
+       "!(age >= 13 && age <= 19)"
+      ],
+      [
+       "\n\n// Solution 2\npublic static boolean checkB(int age)\n{\n    return age > 13 && age < 19;\n}",
+       ""
+      ]
+     ],
+     "prompt": "Rewrite the condition without using `!`, so that the method still returns the same results.",
+     "answer": {
+      "kind": "explain",
+      "code": true,
+      "model": "`age < 13 || age > 19`",
+      "lookFor": [
+       "Does your condition give false for 13 and 19?",
+       "Does it give true for 12 and 20?"
+      ],
+      "slips": [
+       {
+        "says": "`age < 13 && age > 19`",
+        "why": "No age is both below 13 and above 19, so this is always false. The original returns true for 40."
+       },
+       {
+        "says": "`age <= 13 || age >= 19`",
+        "why": "For 13, this gives true, but the original gives false. The opposite of `>=` is `<`."
+       }
+      ]
+     },
+     "deeper": {
+      "prompt": "The method is called once for each age from 10 to 20, including both. How many of those calls return true?",
+      "answer": {
+       "kind": "value",
+       "expected": "4",
+       "commonWrong": [
+        {
+         "text": "7",
+         "why": "That counts the ages from 13 to 19. The `!` turns those results into false."
+        },
+        {
+         "text": "6",
+         "why": "For 13 and 19, the part in parentheses is true, so `!` makes the result false."
+        }
+       ]
+      },
+      "explanation": "The part in parentheses is true from 13 to 19, so the method returns false for those. It returns true for 10, 11, 12 and 20.",
+      "check": {
+       "run": "int count = 0; for (int age = 10; age <= 20; age++) { if (checkA(age)) { count++; } } System.out.print(count);"
+      }
+     }
+    }
+   ],
+   "proofs": [
+    {
+     "claim": "The two corrected conditions agree with checkA.",
+     "run": "int d = 0; for (int age = 0; age < 99; age++) { if (checkA(age) != (age >= 13 && age <= 19) || checkA(age) != (age > 12 && age < 20)) { d++; } } System.out.print(d);",
+     "expected": "0"
+    },
+    {
+     "claim": "The version without ! matches.",
+     "run": "int d = 0; for (int age = 0; age < 99; age++) { if ((!(age >= 13 && age <= 19)) != (age < 13 || age > 19)) { d++; } } System.out.print(d);",
+     "expected": "0"
+    }
+   ],
+   "followUp": {
+    "code": [
+     "int count = 0;",
+     "",
+     "for (int n = 1; n <= 6; n++)",
+     "{",
+     "    if (!(n > 2 && n < 5))",
+     "    {",
+     "        count++;",
+     "    }",
+     "}"
+    ],
+    "question": {
+     "id": "follow-up",
+     "type": "code-tracing",
+     "prompt": "What is the value of `count` when the loop ends?",
+     "input": "count",
+     "answer": {
+      "kind": "value",
+      "expected": "4",
+      "commonWrong": [
+       {
+        "text": "2",
+        "why": "The part in parentheses is true only for 3 and 4, and `!` turns that around. Those are the only two that don't count."
+       },
+       {
+        "text": "0",
+        "why": "The opposite of the part in parentheses is `n <= 2 || n >= 5`, with `||`, so some numbers do count."
+       }
+      ]
+     },
+     "explanation": "The part in parentheses is true only for 3 and 4. The `!` turns that around, so 1, 2, 5 and 6 count."
+    }
+   }
   }
  ]
 }

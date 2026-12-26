@@ -113,11 +113,18 @@ describe("progress", () => {
       progress = withAttempts(...progress.attempts, attempt(item, 4, true));
       expect(finishedRound(progress, item)).toBe(seen.length % 8 === 0 ? seen.length / 8 : undefined);
     }
-    expect(seen).toHaveLength(24);
+    expect(seen).toHaveLength(48);
     seen.forEach((item, i) => {
       const before = seen.slice(0, i).findLastIndex((other) => other.snippet === item.snippet);
       if (before !== -1) expect(i - before).toBeGreaterThan(4);
     });
+  });
+});
+
+test("new snippets are added as later rounds, so the first three rounds never change", () => {
+  const firstSet = ["account-update", "shared-pairs", "filtered-average", "zero-negatives", "trim-ends", "starts-with-a", "branch-order", "new-highs"];
+  rounds(2).slice(0, 3).forEach((round, i) => {
+    expect(round.map((item) => item.snippet)).toEqual([...firstSet.slice(i * 3), ...firstSet.slice(0, i * 3)]);
   });
 });
 

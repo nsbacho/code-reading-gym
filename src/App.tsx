@@ -416,7 +416,8 @@ function RoundSummary({ progress, update, level, number }: ScreenProps & { level
   const results = items.map((item) => ({ item, attempt: latest(progress, item) }));
   const right = results.filter((r) => r.attempt && isRated(r.attempt, r.item) && overall(r.attempt) === "correct").length;
   const ready = right * 4 >= items.length * 3;
-  const more = rounds(level).length > number;
+  const following = rounds(level)[number];
+  const newCode = following?.every((item) => !items.some((other) => other.snippet === item.snippet));
   const higher = LEVELS.find((l) => l > level);
   const moveTo = (l: number) => { update((p) => ({ ...p, level: l })); go("/"); };
   return (
@@ -428,7 +429,7 @@ function RoundSummary({ progress, update, level, number }: ScreenProps & { level
         </li>
       ))}</ol>
       {higher === undefined
-        ? <p>{more ? "The next round asks different questions, some about changed versions of this code." : `There is nothing above level ${level} yet.`} Follow-ups for anything you missed come back from the next day.</p>
+        ? <p>{newCode ? "The next round starts on new code." : following ? "The next round asks different questions, some about changed versions of this code." : `There is nothing above level ${level} yet.`} Follow-ups for anything you missed come back from the next day.</p>
         : <><p>{ready ? `You look ready for level ${higher}.` : `Consider staying at level ${level} until your follow-ups are clear.`}</p>
           <p className="actions">
             <button type="button" className={ready ? "primary" : undefined} onClick={() => moveTo(higher)}>Move up to level {higher}</button>
