@@ -2,7 +2,7 @@
 
 An offline web app for practicing reading Java, for AP Computer Science A and beyond. You read a short piece of code, answer one question about it, and get feedback aimed at likely misreadings. The same code comes back in later rounds with a different question, sometimes with a small change. Anything you miss comes back on a later day with different code.
 
-Progress stays on your device, and there are no accounts. Optional AI feedback sends what you write to an AI company. Without it, nothing you type is sent anywhere. Scratch pad notes are never sent, and are deleted when you leave the feedback.
+Progress is kept on your device, and there are no accounts. With a passcode, it also syncs between your devices through a private server, and AI feedback sends what you write to an AI company. Without a passcode, nothing you type is sent anywhere. Scratch pad notes are never sent, and are deleted when you leave the feedback.
 
 **`content/` contains the answers.** Don't read it if you want to solve the exercises fresh.
 
@@ -37,7 +37,17 @@ npm run test:app       # the app in a browser, at iPhone and iPad sizes
 | `tools/check.mjs` | Checks snippets and runs their answers in Java |
 | `src/marking.ts` | How answers are marked |
 | `src/progress.ts` | Rounds, mistakes and follow-ups |
+| `src/merge.ts` | How progress from several devices is combined |
 | `src/App.tsx` | The screens |
+
+## Sync
+
+The app syncs when it opens, when you come back to it, and shortly after each change. It works without a connection and catches up later.
+
+- Each device sends the items the server hasn't confirmed yet, and gets back everything newer than its last sync. `src/merge.ts` combines two versions of an item, and never drops an answer.
+- Answers, ratings, AI replies, flags and the chosen level sync. Unfinished answers and scratch pad notes stay on the device.
+- `server/src/record.ts` keeps one record per person, in a Cloudflare Durable Object. **Renaming or removing its class in `wrangler.jsonc` deletes the synced progress.**
+- `PASSCODE` belongs to the owner. To add people, set the secret `PEOPLE` in the Cloudflare dashboard to a list such as `[{"id":"sam","passcode":"…","ai":false}]`. The `id` names the record, so a passcode can change but an `id` can't. `ai` says whether the person may use AI feedback.
 
 ## AI feedback
 

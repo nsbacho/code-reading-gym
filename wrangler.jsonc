@@ -1,5 +1,6 @@
 {
   // The secrets AI_KEY and PASSCODE are set in the Cloudflare dashboard. Never write them here.
+  // PEOPLE is an optional secret with more people. See server/src/people.ts.
   "name": "code-reading-gym",
   "main": "server/src/index.ts",
   // The server checks a passcode itself, so its address can be public.
@@ -10,5 +11,11 @@
   "placement": { "region": "gcp:us-east4" },
   "observability": { "enabled": true },
   "vars": { "APP_ORIGIN": "https://nsbacho.github.io", "AI_MODEL": "gemini-4-neon" },
-  "ratelimits": [{ "name": "LIMIT", "namespace_id": "1001", "simple": { "limit": 15, "period": 60 } }]
+  "ratelimits": [
+    { "name": "LIMIT", "namespace_id": "1001", "simple": { "limit": 15, "period": 60 } },
+    { "name": "SYNC_LIMIT", "namespace_id": "1002", "simple": { "limit": 40, "period": 60 } }
+  ],
+  // Progress records, one per person. Renaming or removing the class deletes everyone's synced progress.
+  "durable_objects": { "bindings": [{ "name": "RECORDS", "class_name": "ProgressRecord" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["ProgressRecord"] }]
 }

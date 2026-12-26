@@ -14,6 +14,8 @@ import {
 import { feedbackPad, forgetFeedbackNotes, hasInk, moveNotes, questionPad, readNotes } from "./scratch";
 import { ScratchPad } from "./ScratchPad";
 import { load, save } from "./storage";
+import { SyncLine, SyncMark } from "./SyncStatus";
+import { SyncContext, useSync, useSyncStatus } from "./useSync";
 
 type Update = (change: (progress: Progress) => Progress) => void;
 interface ScreenProps { progress: Progress; update: Update }
@@ -62,6 +64,8 @@ export function App() {
     return () => removeEventListener("storage", changed);
   }, []);
 
+  const sync = useSync(progress, current, update);
+
   const [screen = "", id = "", extra = ""] = useRoute();
   // Scratch pad notes last until the learner leaves the feedback screen.
   useEffect(() => forgetFeedbackNotes(screen === "review" ? feedbackPad(id) : undefined), [screen, id]);
@@ -76,14 +80,14 @@ export function App() {
   else if (screen === "mistakes") content = <Mistakes {...props} />;
   else if (screen === "past") content = <Past {...props} />;
   else if (screen === "flags") content = <Flags {...props} />;
-  else if (screen === "ai" && SERVER) content = <AiSettings />;
+  else if (screen === "ai" && SERVER) content = <ServerSettings />;
 
   return (
-    <>
+    <SyncContext value={sync}>
       {notSaved && <p className="banner" role="alert">This browser isn't letting the app save. Your answers will be lost when you close it.</p>}
       {loaded.problem === "unreadable" && <p className="banner" role="alert">Your saved progress couldn't be read, so the app started fresh. A copy of the old data is still stored on this device.</p>}
       {content}
-    </>
+    </SyncContext>
   );
 }
 
@@ -91,7 +95,7 @@ function Page({ title, eyebrow, children, wide }: { title: string; eyebrow?: str
   useEffect(() => { document.title = `${title} · Code Reading Gym`; }, [title]);
   return (
     <main className={wide ? "wide" : undefined}>
-      <a className="home-link" href="#/">Code Reading Gym</a>
+      <div className="top"><a className="home-link" href="#/">Code Reading Gym</a><SyncMark /></div>
       <header>{eyebrow && <p className="eyebrow">{eyebrow}</p>}<h1>{title}</h1></header>
       {children}
     </main>
@@ -112,9 +116,9 @@ function Home({ progress, update }: ScreenProps) {
   const flags = progress.flags.length;
   return (
     <main className="home">
-      <header><h1>Code Reading Gym</h1></header>
+      <header><h1>Code Reading Gym</h1><SyncLine /></header>
       {onAppleTouch() && !onHomeScreen() && (
-        <p className="tip"><strong>Add this to your Home Screen before you start.</strong> Tap Share, then Add to Home Screen. Safari can delete progress after a week without a visit, and progress made here won't move to the Home Screen app.</p>
+        <p className="tip"><strong>Add this to your Home Screen before you start.</strong> Tap Share, then Add to Home Screen. Safari can delete progress after a week without a visit, and the Home Screen app keeps its own progress unless both are syncing.</p>
       )}
       {open && (
         <section className="card due">
@@ -133,7 +137,7 @@ function Home({ progress, update }: ScreenProps) {
       <section className="card">
         {LEVELS.length > 1 && (
           <div className="levels" role="group" aria-label="Level">{LEVELS.map((l) => (
-            <button key={l} type="button" aria-pressed={l === level} onClick={() => update((p) => ({ ...p, level: l }))}>Level {l}</button>
+            <button key={l} type="button" aria-pressed={l === level} onClick={() => update((p) => ({ ...p, level: l, levelAt: new Date().toISOString() }))}>Level {l}</button>
           ))}</div>
         )}
         <h2>Level {level}, round {round.number}</h2>
@@ -155,7 +159,7 @@ function Home({ progress, update }: ScreenProps) {
         <a href="#/mistakes">Mistakes <span>{missed.length}</span></a>
         <a href="#/past">Past answers <span>{progress.attempts.length}</span></a>
         <a href="#/flags">Flagged problems <span>{flags}</span></a>
-        {SERVER && <a href="#/ai">AI feedback <span>{aiIsOn() ? "On" : "Off"}</span></a>}
+        {SERVER && <a href="#/ai">Sync and AI feedback <span>{readPasscode() ? "On" : "Off"}</span></a>}
       </nav>
     </main>
   );
@@ -180,7 +184,13 @@ function Practice({ progress, update, item }: ScreenProps & { item: Item }) {
   const answers = Object.fromEntries(item.questions.map((q) => [q.id, draft[q.id] ?? emptyAnswer(q.answer)]));
   const blank = item.questions.some((q) => isIncomplete(answers[q.id]!));
   const seenBefore = item.changed && item.kind === "question" && progress.attempts.some((a) => itemOf(a)?.snippet === item.snippet);
+  // Another device may answer this question while it is open here.
+  const [known] = useState(() => latest(progress, item)?.id);
+  const [sent, setSent] = useState(false);
+  const newest = latest(progress, item);
+  const elsewhere = !sent && newest && newest.id !== known ? newest : undefined;
   const send = () => {
+    setSent(true);
     const attempt = submit(item, answers, new Date(), crypto.randomUUID(), thoughts);
     update((p) => {
       const { [key]: _sent, ...drafts } = p.drafts;
@@ -198,6 +208,7 @@ function Practice({ progress, update, item }: ScreenProps & { item: Item }) {
   return (
     <Page title={item.title} eyebrow={eyebrow(item)} wide>
       <Split item={item} pad={questionPad(key)} note={seenBefore ? "You've seen similar code before. Something is different this time." : undefined}>
+        {elsewhere && <p className="tip" role="status">You've already answered this question on another device. <a href={`#/review/${elsewhere.id}`}>See that answer</a> or <a href="#/">go to the next question</a>.</p>}
         <form onSubmit={(e) => { e.preventDefault(); if (blank && !asking) setAsking(true); else send(); }}>
           <ol className="questions">{item.questions.map((q, i) => (
             <li key={q.id}>
@@ -357,13 +368,20 @@ function useAi(item: Item, attempt: Attempt, keep: (questionId: string, reply: A
   return { stateOf };
 }
 
-function AiSettings() {
+function ServerSettings() {
+  const { syncNow } = useSyncStatus();
   const [passcode, setPasscode] = useState(readPasscode);
-  const [on, setOn] = useState(aiIsOn);
-  const keep = (value: string) => { savePasscode(value); setPasscode(value); setOn(aiIsOn()); };
+  const [, setTick] = useState(0);
+  const on = readPasscode() !== "";
+  const keep = (value: string) => { savePasscode(value); setPasscode(value); setTick((n) => n + 1); syncNow(); };
   return (
-    <Page title="AI feedback">
-      <p>{on ? "AI feedback is on." : "AI feedback is off, so you rate sentence answers yourself."} When it's on, you can also explain your thinking on other questions, and ask about the code after the feedback. What you write is sent to Google's Gemini, together with your answer, so don't put personal details in it. Everything else stays on this device.</p>
+    <Page title="Sync and AI feedback">
+      <SyncLine settings />
+      <p>{on ? `Sync is on. AI feedback is ${aiIsOn() ? "on" : "off for your passcode"}.` : "Sync and AI feedback are off. Enter the same passcode on each of your devices to share your progress between them."}</p>
+      <ul className="facts">
+        <li><strong>Sync</strong> saves your answers, ratings and flags on this app's private server. Unfinished answers and scratch pad notes stay on this device.</li>
+        <li><strong>AI feedback</strong> checks sentence answers, responds to your thinking on other questions, and answers questions about the code. What you write is sent to Google's Gemini, together with your answer, so don't put personal details in it.</li>
+      </ul>
       <form className="settings" onSubmit={(e) => { e.preventDefault(); keep(passcode.trim()); }}>
         <label>Passcode<input type="password" autoComplete="off" value={passcode} onChange={(e) => setPasscode(e.target.value)} /></label>
         <button type="submit" className="primary" disabled={passcode.trim() === ""}>{on ? "Save passcode" : "Turn on"}</button>
@@ -419,7 +437,7 @@ function RoundSummary({ progress, update, level, number }: ScreenProps & { level
   const following = rounds(level)[number];
   const newCode = following?.every((item) => !items.some((other) => other.snippet === item.snippet));
   const higher = LEVELS.find((l) => l > level);
-  const moveTo = (l: number) => { update((p) => ({ ...p, level: l })); go("/"); };
+  const moveTo = (l: number) => { update((p) => ({ ...p, level: l, levelAt: new Date().toISOString() })); go("/"); };
   return (
     <Page title={`${right} of ${items.length} correct`} eyebrow={`Level ${level}, round ${number}`}>
       <ol className="round">{results.map(({ item, attempt }) => (
@@ -484,7 +502,7 @@ function Flags({ progress, update }: ScreenProps) {
           <ul className="list">{progress.flags.map((f) => (
             <li key={f.id}>
               <div><strong>{findItem(f.exerciseId, f.part)?.title ?? f.exerciseId}</strong><span>{f.note || "No note"}</span></div>
-              <button type="button" className="quiet" onClick={() => update((p) => ({ ...p, flags: p.flags.filter((x) => x.id !== f.id) }))}>Remove</button>
+              <button type="button" className="quiet" onClick={() => update((p) => ({ ...p, flags: p.flags.filter((x) => x.id !== f.id), removedFlags: [...(p.removedFlags ?? []), f.id] }))}>Remove</button>
             </li>
           ))}</ul>
           <CopyButton label="Copy all" text={() => flagsText(progress.flags)} />

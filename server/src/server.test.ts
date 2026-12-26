@@ -2,8 +2,9 @@ import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { findItem, ITEMS } from "../../src/content";
 import { mark } from "../../src/marking";
 import { MAX_ANSWER } from "../../src/feedback";
+import { recordStorage } from "../../tests/record-storage.mjs";
 import samples from "../samples.json";
-import server, { type Env } from "./index";
+import server, { type Env, ProgressRecord } from "./index";
 import { ASK_FORM, ASK_INSTRUCTIONS, type ExplainQuestion, fillTemplate, INSTRUCTIONS, REASONING_INSTRUCTIONS, REPLY_FORM } from "./prompt";
 
 const reply = { verdict: "partly", right: "You saw the average.", fix: "Only positive numbers count.", counterexample: "" };
@@ -18,8 +19,20 @@ const send = (body: unknown, passcode = "open sesame é", init: RequestInit = {}
     method: "POST", body: JSON.stringify(body), headers: { Authorization: `Bearer ${encodeURIComponent(passcode)}` }, ...init,
   }), env);
 
+/** Stands in for Cloudflare, which gives each name its own record. */
+function records(): Env["RECORDS"] {
+  const all = new Map<string, ProgressRecord>();
+  return {
+    idFromName: (name) => name,
+    get: (name: string) => {
+      if (!all.has(name)) all.set(name, new ProgressRecord({ storage: recordStorage() }));
+      return { fetch: (url: string, init: RequestInit) => all.get(name)!.fetch(new Request(url, init)) };
+    },
+  };
+}
+
 beforeEach(() => {
-  env = { AI_KEY: "test-key", AI_MODEL: "test-model", PASSCODE: "open sesame é", APP_ORIGIN: "https://app.test", LIMIT: { limit: async () => ({ success: true }) } };
+  env = { AI_KEY: "test-key", AI_MODEL: "test-model", PASSCODE: "open sesame é", APP_ORIGIN: "https://app.test", LIMIT: { limit: async () => ({ success: true }) }, SYNC_LIMIT: { limit: async () => ({ success: true }) }, RECORDS: records() };
   model = vi.fn<typeof fetch>(async () => gemini(JSON.stringify(reply)));
   vi.stubGlobal("fetch", model);
   vi.spyOn(console, "error").mockImplementation(() => {});
@@ -149,4 +162,47 @@ test("the sample answers belong to the right kind of question and have the right
     expect(key.kind === "explain", `${sample.item} ${sample.part}`).toBe(sample.thinking === undefined);
     if (sample.thinking) expect(mark(key, answer).verdict, `${sample.item} ${sample.answer}`).toBe(sample.mark);
   }
+});
+
+describe("sync", () => {
+  const attempt = (id: string) => ({
+    kind: "attempt", id, body: { id, exerciseId: "x", part: "main", submittedAt: "2027-01-04T10:00:00.000Z", answers: {}, ratings: { q: { verdict: "missed", by: "app", at: "2027-01-04T10:00:00.000Z" } } },
+  });
+  const sync = (body: object, passcode?: string) => send({ since: 0, items: [], ...body }, passcode, {}, "sync");
+  const ids = async (response: Response) => (await response.json() as { items: { id: string }[] }).items.map((i) => i.id);
+
+  test("a second device gets what the first one sent, and only what is new after that", async () => {
+    const first = await sync({ items: [attempt("a")] });
+    expect(await first.json()).toEqual({ person: "owner", ai: true, rev: 1, items: [attempt("a")] });
+    expect(await ids(await sync({ items: [attempt("b")] }))).toEqual(["a", "b"]);
+    expect(await ids(await sync({ person: "owner", since: 1 }))).toEqual(["b"]);
+    expect(await (await sync({ person: "owner", since: 2, items: [attempt("a")] })).json()).toEqual({ person: "owner", ai: true, rev: 2, items: [] });
+    expect(model).not.toHaveBeenCalled();
+  });
+
+  test("each passcode has its own record, and may be without AI", async () => {
+    env.PEOPLE = '[{"id":"sam","passcode":"other","ai":false},{"id":"owner","passcode":"sneaky"}]';
+    await sync({ items: [attempt("a")] });
+    expect(await (await sync({}, "other")).json()).toEqual({ person: "sam", ai: false, rev: 0, items: [] });
+    expect((await sync({ person: "owner", items: [attempt("a")] }, "other")).status).toBe(409);
+    expect((await sync({}, "sneaky")).status).toBe(401);
+    expect((await send(asked, "other")).status).toBe(403);
+    expect(model).not.toHaveBeenCalled();
+  });
+
+  test("a broken list of people doesn't lock out the owner", async () => {
+    env.PEOPLE = "oops";
+    expect((await sync({})).status).toBe(200);
+  });
+
+  test("refuses bad requests", async () => {
+    expect((await sync({}, "guess")).status).toBe(401);
+    expect((await sync({ since: "x" })).status).toBe(400);
+    const { body } = attempt("a");
+    for (const item of [null, { kind: "other", id: "a", body: {} }, { ...attempt("a"), id: "b" }, { ...attempt("a"), body: { ...body, submittedAt: "?" } },
+      { ...attempt("a"), body: { ...body, answers: { q: "a".repeat(500_000) } } }]) expect((await sync({ items: [attempt("ok"), item] })).status).toBe(400);
+    expect(await ids(await sync({}))).toEqual([]);
+    env.SYNC_LIMIT.limit = async () => ({ success: false });
+    expect((await sync({})).status).toBe(429);
+  });
 });

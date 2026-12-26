@@ -38,6 +38,14 @@ header { margin-block: .25rem 1.25rem; }
 a { color: var(--accent); text-underline-offset: .2em; }
 .home-link { display: inline-block; padding-block: .6rem; color: var(--muted); text-decoration: none; }
 .home-link::before { content: "‹ "; }
+.top { display: flex; justify-content: space-between; align-items: center; gap: 1rem; }
+.sync-mark { font-size: .9375rem; color: var(--muted); text-decoration: none; white-space: nowrap; }
+a.sync-mark { padding-block: .6rem; }
+.sync-mark.done { color: var(--correct); } .sync-mark.done::before { content: "✓ "; }
+.sync-mark.problem { color: var(--partly); } .sync-mark.problem::before { content: "! "; }
+.sync { display: flex; justify-content: space-between; align-items: center; gap: 1rem; margin-top: .35rem; font-size: .9375rem; color: var(--muted); }
+.sync button { flex: none; font-size: .9375rem; }
+.facts { display: grid; gap: .75rem; margin-top: .75rem; }
 code, pre, .mono { font-family: var(--mono); font-variant-ligatures: none; }
 code { font-size: .9em; overflow-wrap: anywhere; }
 /* Code inside a sentence. Purple means nothing else in the app. Code blocks and tables have their own look. */

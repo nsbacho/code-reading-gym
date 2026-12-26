@@ -25,10 +25,11 @@ export function isAiReply(value: unknown): value is AiReply {
     && [r.right, r.fix, r.counterexample].every((text) => typeof text === "string");
 }
 
-/** The server's address. While this is empty, the app has no AI feedback and shows no sign of it. */
+/** The server's address. While this is empty, the app has no sync or AI feedback and shows no sign of them. */
 export const SERVER: string = import.meta.env?.VITE_FEEDBACK_SERVER ?? "";
 
 const PASSCODE = "code-reading-gym/passcode";
+const NO_AI = "code-reading-gym/no-ai";
 export function readPasscode(): string {
   try { return localStorage.getItem(PASSCODE) ?? ""; } catch { return ""; }
 }
@@ -38,10 +39,21 @@ export function savePasscode(passcode: string) {
     else localStorage.removeItem(PASSCODE);
   } catch { /* The app already warns when the browser can't save. */ }
 }
-export const aiIsOn = () => SERVER !== "" && readPasscode() !== "";
+/** The server says whether the AI may be used with this passcode. */
+export function allowAi(allowed: boolean) {
+  try {
+    if (allowed) localStorage.removeItem(NO_AI);
+    else localStorage.setItem(NO_AI, "1");
+  } catch { /* The server refuses anyway. */ }
+}
+function aiIsAllowed() {
+  try { return localStorage.getItem(NO_AI) === null; } catch { return true; }
+}
+export const aiIsOn = () => SERVER !== "" && readPasscode() !== "" && aiIsAllowed();
 
 const PROBLEMS: Record<number, string> = {
-  401: "The AI feedback passcode isn't right. You can change it from the start page.",
+  401: "The passcode isn't right. You can change it from the start page.",
+  403: "AI feedback is off for your passcode.",
   404: "The AI doesn't know this question yet.",
   429: "That's too many answers in a short time. Wait a minute, then try again.",
 };

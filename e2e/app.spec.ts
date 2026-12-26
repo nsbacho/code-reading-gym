@@ -259,6 +259,7 @@ async function standIn(page: Page, replies: Record<string, () => object>) {
   await page.route("https://feedback.test/**", async (route) => {
     if (route.request().method() === "OPTIONS") return route.fulfill({ status: 204, headers: cors });
     const path = new URL(route.request().url()).pathname;
+    if (path === "/sync") return route.abort(); // Tested in sync.spec.ts.
     sent.push({ path, body: route.request().postDataJSON() });
     await route.fulfill({ json: replies[path]!(), headers: cors });
   });

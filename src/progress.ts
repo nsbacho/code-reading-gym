@@ -28,12 +28,18 @@ export interface Flag { id: string; exerciseId: string; part: PartName; note: st
 export interface Progress {
   version: 1;
   level: number | null;
+  /** When the level was chosen. The newest choice counts on every device. */
+  levelAt?: string;
   attempts: Attempt[];
   /** Answers typed but not submitted yet, by "item/part". */
   drafts: Record<string, Record<string, Answer>>;
   /** Thinking typed but not submitted yet, by "item/part". */
   thoughts?: Record<string, Record<string, string>>;
   flags: Flag[];
+  /** The ids of flags that were removed, so that other devices remove them too. */
+  removedFlags?: string[];
+  /** What the server had at the last sync. Missing until this device has synced. */
+  sync?: { person: string; rev: number; at: string; confirmed: Record<string, string> };
 }
 
 export const emptyProgress = (): Progress => ({ version: 1, level: null, attempts: [], drafts: {}, flags: [] });
