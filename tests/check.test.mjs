@@ -125,3 +125,8 @@ for (const [name, [change, message]] of Object.entries(structural)) {
 test("ignores AP limits inside text and comments", async () => {
   assert.deepEqual(await problemsAfter((e) => { e.code[2] = '    return n * 2; // a long, "do" comment'; }, noRun), []);
 });
+
+test("reports a method name without parentheses, but not a variable", async () => {
+  const problems = await problemsAfter((s) => { s.takeaway = "`twice` doubles `n`, and `twice(1)` is 2. So does `twice()`."; }, { run: false });
+  assert.deepEqual(problems, ["double: write the method name `twice` as `twice()`"]);
+});

@@ -40,7 +40,7 @@
       "commonWrong": [
        {
         "text": "50",
-        "why": "The last line of `update` makes `nums` refer to a new array. `mine` still refers to the original one."
+        "why": "The last line of `update()` makes `nums` refer to a new array. `mine` still refers to the original one."
        },
        {
         "text": "20",
@@ -62,7 +62,7 @@
       "nums -----> {50, 60}"
      ],
      "deeper": {
-      "prompt": "Suppose the line `nums[0] = 7;` were added at the very end of `update`. What would `mine[0]` be after this code runs?",
+      "prompt": "Suppose the line `nums[0] = 7;` were added at the very end of `update()`. What would `mine[0]` be after this code runs?",
       "input": "mine[0]",
       "answer": {
        "kind": "value",
@@ -110,7 +110,7 @@
        }
       ]
      },
-     "explanation": "Calling `update` copies the value 10 from `extra` into `n`. Assigning to `n` later changes only that copy.",
+     "explanation": "Calling `update()` copies the value 10 from `extra` into `n`. Assigning to `n` later changes only that copy.",
      "deeper": {
       "prompt": "`nums[0] += n` changes something the caller can see, but `n = nums[0]` doesn't. Why?",
       "answer": {
@@ -143,12 +143,12 @@
       "slips": [
        {
         "says": "The student forgot that arrays can't be changed by a method.",
-        "why": "They can. The first line of `update` does change the array that `mine` refers to."
+        "why": "They can. The first line of `update()` does change the array that `mine` refers to."
        }
       ]
      },
      "deeper": {
-      "prompt": "Suppose the first two lines inside `update` swapped places, so `n = 0;` came first. What would `mine[0]` be?",
+      "prompt": "Suppose the first two lines inside `update()` swapped places, so `n = 0;` came first. What would `mine[0]` be?",
       "input": "mine[0]",
       "answer": {
        "kind": "value",
@@ -210,7 +210,7 @@
        }
       ]
      },
-     "explanation": "Inside `swap`, `a` ends up referring to the same array as `two`, so `a[0] = 9` changes it. `one` and `two` still refer to their original arrays."
+     "explanation": "Inside `swap()`, `a` ends up referring to the same array as `two`, so `a[0] = 9` changes it. `one` and `two` still refer to their original arrays."
     }
    }
   },
@@ -698,6 +698,7 @@
       "prompt": "Rewrite the loop so that the method works. You can write the code or describe it.",
       "answer": {
        "kind": "explain",
+       "code": true,
        "model": "Loop over the indexes with `for (int i = 0; i < nums.length; i++)`, test `nums[i]`, and write `nums[i] = 0;`.",
        "lookFor": [
         "Does your loop go over indexes?",
@@ -738,6 +739,7 @@
       "prompt": "Changing one line would make this method work. Which line would you change, and to what?",
       "answer": {
        "kind": "explain",
+       "code": true,
        "model": "Change `num = 0;` to `nums[i] = 0;`.",
        "lookFor": [
         "Did you assign to `nums[i]`?"
@@ -849,7 +851,7 @@
     "    return s.substring(1, s.length() - 1);",
     "}"
    ],
-   "takeaway": "With substring, work out both index values. Equal indexes give an empty string, and a start greater than the end gives an error.",
+   "takeaway": "With `substring()`, work out both index values. Equal indexes give an empty string, and a start greater than the end gives an error.",
    "questions": [
     {
      "id": "two-letters",
@@ -1059,14 +1061,14 @@
     {
      "id": "differ",
      "type": "comparing-solutions",
-     "prompt": "For one string, `first` causes an error but `second` returns false. Which string? (It isn't null.)",
+     "prompt": "For one string, `first()` causes an error but `second()` returns false. Which string? (It isn't null.)",
      "answer": {
       "kind": "value",
       "expected": "\"\"",
       "commonWrong": [
        {
         "text": "b",
-        "why": "Both methods return false for \"b\". `first` needs a string with no character at index 0."
+        "why": "Both methods return false for \"b\". `first()` needs a string with no character at index 0."
        },
        {
         "text": "a",
@@ -1074,22 +1076,22 @@
        }
       ]
      },
-     "explanation": "It is the empty string, `\"\"`. It has length 0, so `substring(0, 1)` asks for a character that doesn't exist. `indexOf` returns -1 instead, and `-1 == 0` is false.",
+     "explanation": "It is the empty string, `\"\"`. It has length 0, so `substring(0, 1)` asks for a character that doesn't exist. `indexOf()` returns -1 instead, and `-1 == 0` is false.",
      "check": {
       "run": "for (String s : new String[]{\"a\", \"b\", \"ab\", \"\"}) { try { first(s); } catch (Exception e) { System.out.print(\"\\\"\" + s + \"\\\"\" + (second(s) ? \"?\" : \"\")); } }"
      },
      "deeper": {
-      "prompt": "Why doesn't `second` cause an error for the empty string?",
+      "prompt": "Why doesn't `second()` cause an error for the empty string?",
       "answer": {
        "kind": "explain",
-       "model": "`indexOf` looks for a and returns -1 when it isn't there. It never asks for a character at a particular index.",
+       "model": "`indexOf()` looks for a and returns -1 when it isn't there. It never asks for a character at a particular index.",
        "lookFor": [
-        "Did you say `indexOf` returns -1 when nothing is found?"
+        "Did you say `indexOf()` returns -1 when nothing is found?"
        ],
        "slips": [
         {
-         "says": "`indexOf` returns 0 for an empty string.",
-         "why": "Then `second` would return true. It returns -1, so the result is false."
+         "says": "`indexOf()` returns 0 for an empty string.",
+         "why": "Then `second()` would return true. It returns -1, so the result is false."
         }
        ]
       }
@@ -1112,7 +1114,7 @@
      },
      "explanation": "`indexOf(\"a\")` returns 1, the index of the first a. `1 == 0` is false.",
      "deeper": {
-      "prompt": "Suppose `== 0` were changed to `>= 0`. What would `second` check then?",
+      "prompt": "Suppose `== 0` were changed to `>= 0`. What would `second()` check then?",
       "answer": {
        "kind": "explain",
        "model": "Whether the string contains an a anywhere.",
@@ -1146,7 +1148,7 @@
       "commonWrong": [
        {
         "error": true,
-        "why": "The left side of `&&` is false, so Java never runs the `substring` call on the right side."
+        "why": "The left side of `&&` is false, so Java never runs the `substring()` call on the right side."
        },
        {
         "text": "true",
@@ -1154,7 +1156,7 @@
        }
       ]
      },
-     "explanation": "`s.length() > 0` is false. With `&&`, Java then skips the right side, so `substring` is never called.",
+     "explanation": "`s.length() > 0` is false. With `&&`, Java then skips the right side, so `substring()` is never called.",
      "deeper": {
       "prompt": "Suppose the two sides of `&&` swapped places. What would this call return? If it would cause an error, tap Error.",
       "input": "first(\"\")",
@@ -1208,15 +1210,15 @@
       "commonWrong": [
        {
         "text": "false",
-        "why": "That is what it should return. But `indexOf` gives -1 when there is no z, and the length minus 1 is also -1."
+        "why": "That is what it should return. But `indexOf()` gives -1 when there is no z, and the length minus 1 is also -1."
        },
        {
         "error": true,
-        "why": "Neither `indexOf` nor `length` causes an error on an empty string."
+        "why": "Neither `indexOf()` nor `length()` causes an error on an empty string."
        }
       ]
      },
-     "explanation": "There is no z, so `indexOf` returns -1. The length is 0, so the right side is also -1. They are equal, so the method wrongly returns true."
+     "explanation": "There is no z, so `indexOf()` returns -1. The length is 0, so the right side is also -1. They are equal, so the method wrongly returns true."
     }
    }
   },
@@ -1347,15 +1349,19 @@
      "prompt": "The code doesn't do this. What is the mistake?",
      "answer": {
       "kind": "explain",
-      "model": "The conditions are in the wrong order. `score > 5` is tested first, so scores above 10 are caught there and earn only 1.",
+      "model": "The two parts are in the wrong order. `score > 5` is tested first, so scores above 10 are caught there and earn only 1.",
       "lookFor": [
-       "Did you say the order of the conditions is the problem?",
+       "Did you say the order of the two parts is the problem?",
        "Did you say scores above 10 are caught by the first condition?"
       ],
       "slips": [
        {
         "says": "The `else` should be removed.",
         "why": "Then a score of 12 would earn 1 and 5, which makes 6 instead of 5."
+       },
+       {
+        "says": "Swap only the two conditions.",
+        "why": "Then a score of 12 would earn 1 and a score of 8 would earn 5. Each condition has to move together with its block."
        }
       ]
      },
@@ -1363,6 +1369,7 @@
       "prompt": "How could you fix it without changing the order of the two parts?",
       "answer": {
        "kind": "explain",
+       "code": true,
        "model": "Make the first condition leave out the high scores: `score > 5 && score <= 10`.",
        "lookFor": [
         "Does your fix give 5 for a score of 12?",
@@ -1412,6 +1419,38 @@
       ]
      ],
      "expected": "1"
+    },
+    {
+     "claim": "Swapping only the conditions gives 1 for 12.",
+     "replace": [
+      [
+       "if (score > 5)",
+       "if (score > 10)"
+      ],
+      [
+       "else if (score > 10)",
+       "else if (score > 5)"
+      ]
+     ],
+     "expected": "1"
+    },
+    {
+     "claim": "Swapping only the conditions gives 5 for 8.",
+     "replace": [
+      [
+       "if (score > 5)",
+       "if (score > 10)"
+      ],
+      [
+       "else if (score > 10)",
+       "else if (score > 5)"
+      ],
+      [
+       "score = 12",
+       "score = 8"
+      ]
+     ],
+     "expected": "5"
     }
    ],
    "followUp": {
@@ -1498,7 +1537,7 @@
      },
      "explanation": "The first 8 beats 5, and 9 beats 8. The 3 is lower than `high`, and the second 8 is only equal to it.",
      "deeper": {
-      "prompt": "Suppose `>` were changed to `>=`. What would `changes` be when the loop ends?",
+      "prompt": "Suppose `temps[i] > high` were changed to `temps[i] >= high`. What would `changes` be when the loop ends?",
       "input": "changes",
       "answer": {
        "kind": "value",

@@ -53,6 +53,21 @@ input:not([type=checkbox]), textarea {
 }
 textarea { display: block; resize: vertical; field-sizing: content; }
 .mono { font-family: var(--mono) !important; }
+/* The box grows with its text, so its starting height has to be set here. */
+textarea[rows="2"] { min-height: calc(2lh + 1.2rem); } textarea[rows="3"] { min-height: calc(3lh + 1.2rem); } textarea[rows="8"] { min-height: calc(8lh + 1.2rem); }
+.tools { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; }
+.tools button { font-size: .9375rem; padding-inline: .8rem; }
+.tools [aria-pressed=true] { color: var(--ground); background: var(--ink); }
+.code-box { display: grid; gap: .5rem; } .code-box textarea { overflow-x: auto; font-size: 16px; }
+.code-box .state { flex: 1 1 14rem; font-size: .875rem; }
+.scratch-open { margin-top: .75rem; }
+.scratch { display: grid; gap: .5rem; margin-top: .75rem; }
+.scratch canvas {
+  display: block; width: 100%; aspect-ratio: 4 / 3; color: var(--ink); background: var(--surface); border: 1px solid var(--field); border-radius: .75rem;
+  cursor: crosshair; touch-action: pan-y; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none;
+}
+.scratch .finger-draws { touch-action: none; }
+@media not (any-pointer: coarse) { .scratch .finger { display: none; } }
 
 .banner { padding: .75rem 1rem; color: #fff; background: #a92f28; }
 .tip { padding: .75rem 1rem; background: var(--mark); border-radius: .5rem; margin-bottom: 1rem; }

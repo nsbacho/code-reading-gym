@@ -42,10 +42,11 @@ The app asks one question at a time. Round 1 asks each snippet's first question,
 | `value` | `expected` or `throws`, and `commonWrong`, a list of `why` with `text` or `error: true` | The app |
 | `output` | `expected` and `commonWrong`, a list of `text` and `why`. Spacing must match | The app |
 | `trace` | `columns`, `rows` and `commonWrong`, a list of `rows` and `why` | The app |
-| `explain` | `model`, `lookFor` and `slips`, a list of `says` and `why` | The learner, and later an AI |
+| `explain` | `model`, `lookFor` and `slips`, a list of `says` and `why` | The learner or an AI |
 
 - `canError: true` shows an Error button beside a `value` answer. Use it on some questions whose answer isn't an error too, so that the button doesn't give the answer away.
 - `throws` is the exact Java exception name.
+- `code: true` gives an `explain` answer a box for writing code. Use it when the answer is, or could be, Java.
 - `lookFor` holds yes-or-no questions the learner asks about their own answer. "Yes" always means the answer is good.
 - `slips` holds likely misreadings. Give a counterexample wherever there is one.
 - A trace needs exactly one `// checkpoint` line, placed where a row should be recorded.
@@ -63,6 +64,9 @@ The checker can't judge written answers, wording or level. A person has to do th
 
 - Ask for one specific thing. If a prompt says "and", it is probably two questions.
 - Say what form the answer takes when it isn't obvious, such as "in one sentence".
+- Write method names with parentheses, such as `` `first()` ``. The checker reports the ones it can find.
+- When a question changes an operator, write out the whole comparison, because the code may hold the same operator elsewhere.
+- When parts of the code swap places, say whether each condition moves together with its block.
 - Keep the code to about 20 lines of at most 44 characters, so that it fits on a phone without scrolling sideways.
 - Build the snippet around one trap. Choose inputs for which the misreading gives a different answer from the correct one.
 - Make each question need a fresh reading. If memory of the last round is enough to answer it, change the code.
@@ -71,4 +75,4 @@ The checker can't judge written answers, wording or level. A person has to do th
 
 ## The archive
 
-`content/archive/` holds exercises from the first version of the app, in the older draft 5 format. The app uses them only to show answers saved back then. Don't edit or remove them.
+`content/archive/` holds exercises from the first version of the app, in the older draft 5 format. The app uses them only to show answers saved back then. Correct their wording if it is wrong or unclear, but never change their ids, code or answer kinds, and never remove them.

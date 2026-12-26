@@ -7,7 +7,7 @@ export interface CaseRow { input: string; expected?: string; throws?: string; wh
 export interface WrongValue { text?: string; error?: boolean; why: string }
 
 export type AnswerKey =
-  | { kind: "explain"; model: string; lookFor: string[]; slips: Slip[] }
+  | { kind: "explain"; code?: boolean; model: string; lookFor: string[]; slips: Slip[] }
   | { kind: "value"; expected?: string; throws?: string; canError?: boolean; commonWrong: WrongValue[] }
   | { kind: "output"; expected: string; commonWrong: { text: string; why: string }[] }
   | { kind: "trace"; columns: string[]; rows: string[][]; commonWrong: { rows: string[][]; why: string }[] }

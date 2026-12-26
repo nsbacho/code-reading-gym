@@ -32,7 +32,7 @@ const SHAPES = {
   },
   deeper: { prompt: "string", "input?": "string", answer: "object", "explanation?": "string", "check?": "object" },
   check: { "replace?": "list", "run?": "string" },
-  explain: { kind: "string", model: "string", lookFor: "strings", slips: "list" },
+  explain: { kind: "string", "code?": "boolean", model: "string", lookFor: "strings", slips: "list" },
   slip: { says: "string", why: "string" },
   value: { kind: "string", "expected?": "string", "throws?": "string", "canError?": "boolean", commonWrong: "list" },
   wrongValue: { "text?": "string", "error?": "boolean", why: "string" },
@@ -201,11 +201,20 @@ export function inspectPack(pack) {
     }
   }
 
+  // Method names are written with parentheses, so that they stand out from variables.
+  function names(value, methods, where) {
+    if (typeof value === "string") {
+      for (const [, name] of value.matchAll(/`(\w+)`/g)) if (methods.has(name)) say(where, `write the method name \`${name}\` as \`${name}()\``);
+    } else if (value !== null && typeof value === "object") for (const inner of Object.values(value)) names(inner, methods, where);
+  }
+
   const textOf = (value) => ({ code: value.code.join("\n"), usage: value.usage?.join("\n") });
   const knownType = (type, where) => { if (!TYPES.includes(type)) say(where, `has an unknown type ${quoted(type)}`); };
 
   function snippet(s, where) {
     const text = textOf(s);
+    const declared = [...`${text.code}\n${(s.followUp.code ?? []).join("\n")}`.matchAll(/\bpublic (?:static )?[\w[\]<>]+ (\w+)\(/g)].map((m) => m[1]);
+    names(s, new Set([...declared, "substring", "indexOf", "length", "equals", "println", "size", "add", "get", "set", "remove"]), where);
     limits(text, where);
     proofs(s.proofs, text, where);
     if (s.questions.length < 2) say(where, "needs at least two questions, so that the code can come back");

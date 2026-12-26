@@ -324,3 +324,85 @@ test("a question that can't be sent is kept, and nothing new shows while AI feed
   await expect(page.getByText("You may be offline.")).toBeVisible();
   await expect(page.getByLabel("What do you want to know about this code?")).toHaveValue("Why?");
 });
+
+test("the code box handles Tab and Enter, and the keyboard can still leave it", async ({ page }) => {
+  await page.goto("/#/do/zero-negatives.contents/deeper");
+  const box = page.getByRole("textbox");
+  const { height } = (await box.boundingBox())!;
+  expect(height).toBeGreaterThan(180);
+  await box.focus();
+  await page.keyboard.type("for (int i = 0;;)");
+  await page.keyboard.press("Enter");
+  await page.keyboard.type("{");
+  await page.keyboard.press("Enter");
+  await page.keyboard.press("Tab");
+  await page.keyboard.type("a();");
+  await page.keyboard.press("Enter");
+  await page.keyboard.type("b();");
+  await page.keyboard.press("Enter");
+  await page.keyboard.press("Shift+Tab");
+  await page.keyboard.type("}");
+  await expect(box).toHaveValue("for (int i = 0;;)\n{\n    a();\n    b();\n}");
+  await page.getByRole("button", { name: "Indent", exact: true }).click();
+  await expect(box).toHaveValue(/ {4}$/);
+  await expect(box).toBeFocused();
+  await page.keyboard.press("Escape");
+  await page.keyboard.press("Tab");
+  await expect(box).not.toBeFocused();
+  await noSidewaysScroll(page);
+  await page.getByRole("button", { name: "Check my answer" }).click();
+  await expect(page.locator(".mine")).toHaveText(/ {4}a\(\);/);
+});
+
+const inked = (page: Page) => page.locator("canvas").evaluate((c) => {
+  const el = c as HTMLCanvasElement;
+  return el.getContext("2d")!.getImageData(0, 0, el.width, el.height).data.some((v, i) => i % 4 === 3 && v > 0);
+});
+/** Playwright has no pencil, so this sends the events that one would cause. */
+const pencil = (page: Page, pointerType: string) => page.locator("canvas").evaluate((el, type) => {
+  const box = el.getBoundingClientRect();
+  (el as HTMLElement).setPointerCapture = () => {};
+  const send = (name: string, x: number) => el.dispatchEvent(new PointerEvent(name, {
+    pointerType: type, pointerId: 7, pressure: 0.6, bubbles: true, cancelable: true, clientX: box.left + x, clientY: box.top + 60,
+  }));
+  send("pointerdown", 40);
+  for (let x = 45; x < 160; x += 5) send("pointermove", x);
+  send("pointerup", 160);
+}, pointerType);
+
+test("scratch pad notes follow the question to its feedback, and are then cleared", async ({ page }) => {
+  await page.goto(chain);
+  await page.getByRole("button", { name: "Scratch pad" }).click();
+  await noSidewaysScroll(page);
+  await pencil(page, "touch");
+  expect(await inked(page)).toBe(false);
+  await pencil(page, "pen");
+  expect(await inked(page)).toBe(true);
+  await page.getByRole("button", { name: "Undo" }).click();
+  expect(await inked(page)).toBe(false);
+  await page.getByRole("button", { name: "Draw with finger" }).click();
+  await pencil(page, "touch");
+  expect(await inked(page)).toBe(true);
+  await page.getByRole("button", { name: "Clear" }).click();
+  expect(await inked(page)).toBe(false);
+  await page.getByRole("button", { name: "Undo" }).click();
+  expect(await inked(page)).toBe(true);
+  await page.getByRole("button", { name: "Eraser" }).click();
+  await pencil(page, "pen");
+  expect(await inked(page)).toBe(false);
+  await page.getByRole("button", { name: "Undo" }).click();
+  await page.reload();
+  expect(await inked(page)).toBe(true);
+  await page.getByRole("textbox").fill("1");
+  await page.getByRole("button", { name: "Check my answer" }).click();
+  await expect(page.getByRole("heading", { name: "Takeaway" })).toBeVisible();
+  expect(await inked(page)).toBe(true);
+  const review = page.url();
+  await page.reload();
+  expect(await inked(page)).toBe(true);
+  await page.getByRole("button", { name: "Next question" }).click();
+  await expect(page.locator("canvas")).toHaveCount(0);
+  await page.goto(review);
+  await expect(page.getByRole("heading", { name: "Takeaway" })).toBeVisible();
+  await expect(page.locator("canvas")).toHaveCount(0);
+});

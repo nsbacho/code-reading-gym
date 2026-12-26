@@ -11,6 +11,8 @@ import { type Answer, emptyAnswer, isIncomplete, type Verdict } from "./marking"
 import {
   type Attempt, currentRound, draftKey, finishedRound, isRated, itemOf, latest, mistakes, overall, type Progress, submit, unfinished,
 } from "./progress";
+import { feedbackPad, forgetFeedbackNotes, hasInk, moveNotes, questionPad, readNotes } from "./scratch";
+import { ScratchPad } from "./ScratchPad";
 import { load, save } from "./storage";
 
 type Update = (change: (progress: Progress) => Progress) => void;
@@ -61,6 +63,8 @@ export function App() {
   }, []);
 
   const [screen = "", id = "", extra = ""] = useRoute();
+  // Scratch pad notes last until the learner leaves the feedback screen.
+  useEffect(() => forgetFeedbackNotes(screen === "review" ? feedbackPad(id) : undefined), [screen, id]);
   const props = { progress, update };
   let content: ReactNode = <Home {...props} />;
   const item = screen === "do" ? findItem(id, extra as PartName) : undefined;
@@ -183,6 +187,7 @@ function Practice({ progress, update, item }: ScreenProps & { item: Item }) {
       const { [key]: _alsoSent, ...otherThoughts } = p.thoughts ?? {};
       return { ...p, drafts, thoughts: otherThoughts, attempts: [...p.attempts, attempt] };
     });
+    moveNotes(questionPad(key), feedbackPad(attempt.id));
     swapTo(`/review/${attempt.id}`);
   };
   const change = (id: string, answer: Answer) => {
@@ -192,7 +197,7 @@ function Practice({ progress, update, item }: ScreenProps & { item: Item }) {
   const think = (id: string, text: string) => update((p) => ({ ...p, thoughts: { ...p.thoughts, [key]: { ...p.thoughts?.[key], [id]: text } } }));
   return (
     <Page title={item.title} eyebrow={eyebrow(item)} wide>
-      <Split item={item} note={seenBefore ? "You've seen similar code before. Something is different this time." : undefined}>
+      <Split item={item} pad={questionPad(key)} note={seenBefore ? "You've seen similar code before. Something is different this time." : undefined}>
         <form onSubmit={(e) => { e.preventDefault(); if (blank && !asking) setAsking(true); else send(); }}>
           <ol className="questions">{item.questions.map((q, i) => (
             <li key={q.id}>
@@ -214,12 +219,13 @@ function Practice({ progress, update, item }: ScreenProps & { item: Item }) {
   );
 }
 
-const Split = ({ item, note, children }: { item: Item; note?: string; children: ReactNode }) => (
+const Split = ({ item, note, pad, children }: { item: Item; note?: string; pad?: string; children: ReactNode }) => (
   <div className="split">
     <div className="reading">
       {note && <p className="tip">{note}</p>}
       {item.intro && <p className="intro"><Prose>{item.intro}</Prose></p>}
       <CodePanel item={item} />
+      {pad && <ScratchPad pad={pad} />}
     </div>
     <div className="answers">{children}</div>
   </div>
@@ -227,6 +233,7 @@ const Split = ({ item, note, children }: { item: Item; note?: string; children: 
 
 function Review({ progress, update, attempt, item }: ScreenProps & { attempt: Attempt; item: Item }) {
   const now = useNow();
+  const [hadNotes] = useState(() => hasInk(readNotes(feedbackPad(attempt.id))));
   const rated = isRated(attempt, item);
   const newest = progress.attempts.at(-1)?.id === attempt.id;
   const rate = (questionId: string, verdict: Verdict) => update((p) => ({
@@ -262,7 +269,7 @@ function Review({ progress, update, attempt, item }: ScreenProps & { attempt: At
   const left = item.questions.filter((q) => !attempt.ratings[q.id]).length;
   return (
     <Page title={item.title} eyebrow={eyebrow(item)} wide>
-      <Split item={item}>
+      <Split item={item} pad={hadNotes ? feedbackPad(attempt.id) : undefined}>
         <ol className="questions">{item.questions.map((q, i) => (
           <li key={q.id}>
             <Prompt question={q} number={numberOf(item, i)} />
@@ -273,7 +280,7 @@ function Review({ progress, update, attempt, item }: ScreenProps & { attempt: At
           </li>
         ))}</ol>
         {item.picture && <section><h2>Picture it</h2><pre className="picture" tabIndex={0}>{item.picture.join("\n")}</pre></section>}
-        <section className="takeaway"><h2>Takeaway</h2><p>{item.takeaway}</p></section>
+        <section className="takeaway"><h2>Takeaway</h2><p><Prose>{item.takeaway}</Prose></p></section>
         <section className="after" aria-live="polite">
           {!rated ? <p>Rate {left === 1 ? "your answer" : `${left} written answers`} to finish.</p> : (
             <>

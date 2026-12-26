@@ -1,8 +1,7 @@
+import { CodeBox } from "./CodeBox";
 import type { AnswerKey } from "./content";
 import type { Answer } from "./marking";
-
-// Keep iPhone and iPad keyboards from "correcting" code.
-const plain = { autoCapitalize: "none", autoCorrect: "off", autoComplete: "off", spellCheck: false } as const;
+import { plain } from "./plain";
 
 interface Props { answerKey: AnswerKey; answer: Answer; labelledBy: string; onChange: (answer: Answer) => void }
 
@@ -67,6 +66,9 @@ export function AnswerForm({ answerKey: key, answer, labelledBy, onChange }: Pro
     );
   }
   if (answer.kind !== "output" && answer.kind !== "explain") return null;
+  if (key.kind === "explain" && key.code) {
+    return <CodeBox value={answer.text} labelledBy={labelledBy} onChange={(text) => onChange({ kind: "explain", text })} />;
+  }
   const code = answer.kind === "output";
   return (
     <textarea {...(code ? plain : {})} className={code ? "mono" : undefined} rows={code ? 1 : 3} aria-labelledby={labelledBy}

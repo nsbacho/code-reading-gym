@@ -95,14 +95,14 @@
         },
         {
           "id": "order",
-          "prompt": "If a were 6, which branch would run? Explain what would change if the two conditions swapped places.",
+          "prompt": "If a were 6, which branch would run? Explain what would change if branches 1 and 2 swapped places, with each condition moving together with its block.",
           "answer": {
             "kind": "explain",
-            "model": "Branch 1 would run, because 6 % 3 == 0 is tested first and the rest of the chain is then skipped. With the conditions swapped, 6 % 2 == 0 would be tested first, so the other body would run instead.",
+            "model": "Branch 1 would run, because 6 % 3 == 0 is tested first and the rest of the chain is then skipped. If the two branches swapped places, 6 % 2 == 0 would be tested first, so a-- and b++ would run instead of a -= 2.",
             "lookFor": [
               "Did you say branch 1 runs?",
               "Did you say the rest of the chain is skipped after a true condition?",
-              "Did you say the swapped version would run the other body?"
+              "Did you say a-- and b++ would run after the swap?"
             ],
             "slips": [
               {
@@ -335,7 +335,7 @@
         },
         {
           "id": "equal",
-          "prompt": "Suppose > were changed to >=. What would the final values be? Write high, a space, then changes.",
+          "prompt": "Suppose temps[i] > high were changed to temps[i] >= high. What would the final values be? Write high, a space, then changes.",
           "answer": {
             "kind": "output",
             "expected": "9 3",
@@ -537,7 +537,7 @@
             "commonWrong": [
               {
                 "text": "1",
-                "why": "update also runs new Account(100)."
+                "why": "update() also runs new Account(100)."
               },
               {
                 "text": "3",
@@ -545,7 +545,7 @@
               }
             ]
           },
-          "explanation": "One is created in the client code and one inside update. Passing mine to the method copies a reference, not an object.",
+          "explanation": "One is created in the client code and one inside update(). Passing mine to the method copies a reference, not an object.",
           "check": {
             "replace": [
               [
@@ -565,7 +565,7 @@
         },
         {
           "id": "persist",
-          "prompt": "Which statement inside update makes a change the caller can see? Explain why the others don't.",
+          "prompt": "Which statement inside update() makes a change the caller can see? Explain why the others don't.",
           "answer": {
             "kind": "explain",
             "model": "Only acct.deposit(bonus). At that point acct refers to the same object as mine, so the object itself changes. bonus = 0 and acct = new Account(100) reassign local variables, and the second deposit goes to the new object, which the caller never sees.",
@@ -672,7 +672,7 @@
                 }
               ]
             },
-            "explanation": "Inside swap, a ends up referring to the second account, so the deposit changes that one. one and two still refer to their original accounts."
+            "explanation": "Inside swap(), a ends up referring to the second account, so the deposit changes that one. one and two still refer to their original accounts."
           },
           {
             "id": "why",
@@ -1143,7 +1143,7 @@
       "questions": [
         {
           "id": "contents",
-          "prompt": "Determine the contents of each grid after it is passed to clearNegatives.",
+          "prompt": "Determine the contents of each grid after it is passed to clearNegatives().",
           "answer": {
             "kind": "cases",
             "rows": [
@@ -1310,7 +1310,7 @@
       "topics": [
         "1.15"
       ],
-      "trap": "The end index of substring is not included, so the two indexes can be equal.",
+      "trap": "The end index of substring() is not included, so the two indexes can be equal.",
       "intro": "This method is intended to return str without its first and last characters.",
       "code": [
         "public static String trimEnds(String str)",
@@ -1353,7 +1353,7 @@
         },
         {
           "id": "two",
-          "prompt": "For \"hi\", what two index values are passed to substring, and what does that mean for the result?",
+          "prompt": "For \"hi\", what two index values are passed to substring(), and what does that mean for the result?",
           "answer": {
             "kind": "explain",
             "model": "Both values are 1, so the call is substring(1, 1). The end index is not included, so no characters are taken. The result is the empty string, not an error.",
@@ -1400,7 +1400,7 @@
         "    ^           ^              ^",
         "    start       end            start and end"
       ],
-      "takeaway": "With substring, work out both index values for the shortest inputs. Equal indexes give an empty string, and a start greater than the end gives an error.",
+      "takeaway": "With substring(), work out both index values for the shortest inputs. Equal indexes give an empty string, and a start greater than the end gives an error.",
       "followUp": {
         "code": [
           "public static String mystery(String str)",
@@ -1630,7 +1630,7 @@
                 {
                   "input": "hasA(\"sofa\")",
                   "expected": "true",
-                  "why": "indexOf finds the a at index 3."
+                  "why": "indexOf() finds the a at index 3."
                 },
                 {
                   "input": "hasB(\"sofa\")",

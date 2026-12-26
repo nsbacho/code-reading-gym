@@ -2,7 +2,7 @@
 
 An offline web app for practicing reading Java, for AP Computer Science A and beyond. You read a short piece of code, answer one question about it, and get feedback aimed at likely misreadings. The same code comes back in later rounds with a different question, sometimes with a small change. Anything you miss comes back on a later day with different code.
 
-Progress stays on your device, and there are no accounts. Optional AI feedback sends what you write to an AI company. Without it, nothing you type is sent anywhere.
+Progress stays on your device, and there are no accounts. Optional AI feedback sends what you write to an AI company. Without it, nothing you type is sent anywhere. Scratch pad notes are never sent, and are deleted when you leave the feedback.
 
 **`content/` contains the answers.** Don't read it if you want to solve the exercises fresh.
 

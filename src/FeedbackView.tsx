@@ -22,7 +22,7 @@ function Trace({ columns, rows, marks }: { columns: string[]; rows: string[][]; 
   );
 }
 
-export const Mine = ({ text }: { text: string }) => text.trim() ? <p className="mine">{text}</p> : <p className="mine none">You left this blank.</p>;
+export const Mine = ({ text, code }: { text: string; code?: boolean }) => text.trim() ? <p className={code ? "mine mono" : "mine"}>{text}</p> : <p className="mine none">You left this blank.</p>;
 
 export interface AiState { waiting?: boolean; reply?: AiReply; problem?: string; onAsk?: () => void }
 
@@ -95,7 +95,7 @@ export function Feedback({ question, answer, rating, ai, onRate }: Props) {
     return (
       <div className="feedback">
         <h4>Your answer</h4>
-        <Mine text={answer.text} />
+        <Mine text={answer.text} code={key.code} />
         <AiFeedback {...ai} />
         <h4>Model answer</h4>
         <p><Prose>{key.model}</Prose></p>
