@@ -10,13 +10,13 @@ if (!server || !passcode) {
 const samples = JSON.parse(await readFile(new URL("../server/samples.json", import.meta.url), "utf8"));
 const wait = (seconds) => new Promise((done) => setTimeout(done, seconds * 1000));
 
-async function ask({ item, part, answer }) {
+async function ask({ item, part, answer, mark, thinking }) {
   const question = part === "deeper" ? "deeper" : item.split(".")[1];
   for (let tries = 0; tries < 3; tries++) {
-    const response = await fetch(`${server}/feedback`, {
+    const response = await fetch(`${server}/${thinking ? "reasoning" : "feedback"}`, {
       method: "POST",
       headers: { "Content-Type": "application/json", Authorization: `Bearer ${encodeURIComponent(passcode)}` },
-      body: JSON.stringify({ item, part, question, answer }),
+      body: JSON.stringify({ item, part, question, answer, ...(thinking && { verdict: mark, thinking }) }),
     });
     if (response.ok) return response.json();
     if (response.status !== 429) throw new Error(`${response.status} ${await response.text()}`);
@@ -30,7 +30,7 @@ for (const sample of samples) {
   const reply = await ask(sample).catch((error) => ({ verdict: "failed", fix: error.message }));
   const ok = sample.expect.includes(reply.verdict);
   if (ok) agreed++;
-  console.log(`${ok ? "ok      " : "DIFFERS "}${sample.item} ${sample.part}: "${sample.answer}"\n  expected ${sample.expect.join(" or ")}, got ${reply.verdict}`);
+  console.log(`${ok ? "ok      " : "DIFFERS "}${sample.item} ${sample.part}: "${sample.answer}"${sample.thinking ? `, because "${sample.thinking}"` : ""}\n  expected ${sample.expect.join(" or ")}, got ${reply.verdict}`);
   for (const name of ["right", "fix", "counterexample"]) if (reply[name]) console.log(`  ${name}: ${reply[name]}`);
 }
 console.log(`\n${agreed} of ${samples.length} verdicts agreed.`);

@@ -2,7 +2,7 @@
 
 An offline web app for practicing reading Java, for AP Computer Science A and beyond. You read a short piece of code, answer one question about it, and get feedback aimed at likely misreadings. The same code comes back in later rounds with a different question, sometimes with a small change. Anything you miss comes back on a later day with different code.
 
-Progress stays on your device, and there are no accounts. Optional AI feedback sends sentence answers to an AI company. Without it, nothing you type is sent anywhere.
+Progress stays on your device, and there are no accounts. Optional AI feedback sends what you write to an AI company. Without it, nothing you type is sent anywhere.
 
 **`content/` contains the answers.** Don't read it if you want to solve the exercises fresh.
 
@@ -41,7 +41,7 @@ npm run test:app       # the app in a browser, at iPhone and iPad sizes
 
 ## AI feedback
 
-The app can ask an AI to check sentence answers. It uses the feedback server named in `.env.production`, and stays off until the learner enters the passcode.
+The app can ask an AI to check sentence answers, respond to the thinking behind other answers, and answer questions about the code. It uses the feedback server named in `.env.production`, and stays off until the learner enters the passcode.
 
 - `server/` is a Cloudflare Worker. It looks up the question, fills in the template in `server/src/prompt.ts`, and asks the AI for a reply in a fixed form.
 - Every push to `main` puts the server online through Cloudflare, using `wrangler.jsonc`.
@@ -50,4 +50,4 @@ The app can ask an AI to check sentence answers. It uses the feedback server nam
 - Google does not allow Gemini in apps that people under 18 are likely to use. **Change company before sharing AI feedback with students.**
 - `npm run test:ai` sends the answers in `server/samples.json` to the server and compares its verdicts with the expected ones. It uses paid credit. Run it after every change to the template or the model.
 
-Answers are saved in full, and each rating records who gave it. The learner can always change the AI's rating, and rates the answer when the AI can't be reached.
+Answers are saved in full, and each rating records who gave it. Feedback on the thinking behind an answer never changes its mark. The learner can always change the AI's rating, and rates the answer when the AI can't be reached.

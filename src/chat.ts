@@ -7,7 +7,7 @@ const RATERS = { app: "marked by the app", self: "my own rating", ai: "marked by
 
 export const fullCode = (item: Item) => item.code.join("\n") + (item.usage ? `\n\n${item.usage.join("\n")}` : "");
 
-function describeAnswer(question: Question, answer: Answer | undefined): string {
+export function describeAnswer(question: Question, answer: Answer | undefined): string {
   if (!answer) return "(no answer)";
   const key = question.answer;
   if (answer.kind === "cases" && key.kind === "cases") {
@@ -20,7 +20,7 @@ function describeAnswer(question: Question, answer: Answer | undefined): string 
   return ("text" in answer && answer.text.trim()) || "(no answer)";
 }
 
-function describeKey(question: Question): string {
+export function describeKey(question: Question): string {
   const key = question.answer;
   switch (key.kind) {
     case "explain": return key.model;
@@ -38,6 +38,7 @@ export function chatText(item: Item, attempt: Attempt): string {
     return [
       item.questions.length > 1 ? `### Question ${i + 1}` : "### Question", q.input && !q.prompt.includes(`\`${q.input}\``) ? `${q.prompt} \`${q.input}\`` : q.prompt,
       "**My answer:**", describeAnswer(q, attempt.answers[q.id]),
+      ...(attempt.thinking?.[q.id] ? ["**My thinking:**", attempt.thinking[q.id]!] : []),
       "**Answer key:**", describeKey(q),
       ...(rating ? [`**Result:** ${VERDICTS[rating.verdict]} (${RATERS[rating.by]})`] : []),
     ].join("\n\n");

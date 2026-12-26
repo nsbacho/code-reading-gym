@@ -249,3 +249,78 @@ test("the app shows why the AI couldn't answer", async ({ page }) => {
   await page.getByRole("button", { name: "Check my answer" }).click();
   await expect(page.getByText("Google didn't accept the server's AI key. (Error 400)")).toBeVisible();
 });
+
+const chain = "/#/do/branch-order.chain/main";
+/** Stands in for the feedback server. Each address has its own reply, and `sent` collects the requests. */
+async function standIn(page: Page, replies: Record<string, () => object>) {
+  const sent: { path: string; body: any }[] = [];
+  await page.route("https://feedback.test/**", async (route) => {
+    if (route.request().method() === "OPTIONS") return route.fulfill({ status: 204, headers: cors });
+    const path = new URL(route.request().url()).pathname;
+    sent.push({ path, body: route.request().postDataJSON() });
+    await route.fulfill({ json: replies[path]!(), headers: cors });
+  });
+  return sent;
+}
+
+test("the AI responds to the thinking behind a marked answer, without changing the mark", async ({ page }) => {
+  const thinking = { verdict: "missed", right: "", fix: "The first `if` runs, not the second.", counterexample: "With 7 it still prints 1." };
+  const sent = await standIn(page, { "/reasoning": () => thinking });
+  await turnOnAi(page);
+  await page.goto(chain);
+  await page.getByLabel("Explain your thinking (optional)").fill("12 is over 10, so the second one runs.");
+  await page.reload();
+  await expect(page.getByLabel("Explain your thinking (optional)")).toHaveValue("12 is over 10, so the second one runs.");
+  await page.getByRole("textbox").first().fill("1");
+  await page.getByRole("button", { name: "Check my answer" }).click();
+  await expect(page.getByRole("heading", { name: "Your thinking doesn't fit the code." })).toBeVisible();
+  await expect(page.locator(".badge")).toHaveText("Correct");
+  await noSidewaysScroll(page);
+  await page.reload();
+  await expect(page.getByText("With 7 it still prints 1.")).toBeVisible();
+  expect(sent).toEqual([{ path: "/reasoning", body: { item: "branch-order.chain", part: "main", question: "chain", answer: "1", verdict: "correct", thinking: "12 is over 10, so the second one runs." } }]);
+  await page.goto(chain);
+  await expect(page.getByLabel("Explain your thinking (optional)")).toHaveValue("");
+});
+
+test("the learner can ask about the code, more than once", async ({ page }) => {
+  let number = 0;
+  const sent = await standIn(page, { "/ask": () => ({ reply: `Reply ${++number} about \`else\`.` }) });
+  await turnOnAi(page);
+  await page.goto(chain);
+  await page.getByRole("textbox").first().fill("6");
+  await page.getByRole("button", { name: "Check my answer" }).click();
+  await expect(page.locator(".badge")).toHaveText("Missed");
+  await expect(page.getByRole("heading", { name: "Your thinking" })).toHaveCount(0);
+  await page.getByRole("button", { name: "Ask about this" }).click();
+  await page.getByLabel("What do you want to know about this code?").fill("Why isn't it 6?");
+  await page.getByRole("button", { name: "Ask the AI" }).click();
+  await expect(page.getByText("Reply 1 about")).toBeVisible();
+  await page.getByRole("button", { name: "Ask something else" }).click();
+  await page.getByLabel("What do you want to know about this code?").fill("And with 8?");
+  await page.getByRole("button", { name: "Ask the AI" }).click();
+  await expect(page.getByText("Reply 2 about")).toBeVisible();
+  await noSidewaysScroll(page);
+  await page.reload();
+  await expect(page.getByText("Reply 1 about")).toBeVisible();
+  expect(sent.map((s) => s.path)).toEqual(["/ask", "/ask"]);
+  expect(sent[1]!.body).toMatchObject({ verdict: "missed", answer: "6", thinking: "", ask: "And with 8?", earlier: [{ ask: "Why isn't it 6?", reply: "Reply 1 about `else`." }] });
+});
+
+test("a question that can't be sent is kept, and nothing new shows while AI feedback is off", async ({ page }) => {
+  await page.route("https://feedback.test/**", (route) => route.abort());
+  await page.goto(chain);
+  await expect(page.getByText("Explain your thinking")).toHaveCount(0);
+  await page.getByRole("textbox").fill("1");
+  await page.getByRole("button", { name: "Check my answer" }).click();
+  await expect(page.getByRole("heading", { name: "Takeaway" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Ask about this" })).toHaveCount(0);
+  const review = page.url();
+  await turnOnAi(page);
+  await page.goto(review);
+  await page.getByRole("button", { name: "Ask about this" }).click();
+  await page.getByLabel("What do you want to know about this code?").fill("Why?");
+  await page.getByRole("button", { name: "Ask the AI" }).click();
+  await expect(page.getByText("You may be offline.")).toBeVisible();
+  await expect(page.getByLabel("What do you want to know about this code?")).toHaveValue("Why?");
+});

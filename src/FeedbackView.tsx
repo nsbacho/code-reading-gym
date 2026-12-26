@@ -1,6 +1,7 @@
+import { useState } from "react";
 import { Prose } from "./Code";
 import type { Question } from "./content";
-import type { AiReply } from "./feedback";
+import { type AiReply, type Exchange, MAX_ANSWER } from "./feedback";
 import { type Answer, caseIsRight, filledRows, mark, traceRowIsRight, type Verdict } from "./marking";
 import type { Rating } from "./progress";
 
@@ -21,23 +22,69 @@ function Trace({ columns, rows, marks }: { columns: string[]; rows: string[][]; 
   );
 }
 
-const Mine = ({ text }: { text: string }) => text.trim() ? <p className="mine">{text}</p> : <p className="mine none">You left this blank.</p>;
+export const Mine = ({ text }: { text: string }) => text.trim() ? <p className="mine">{text}</p> : <p className="mine none">You left this blank.</p>;
 
 export interface AiState { waiting?: boolean; reply?: AiReply; problem?: string; onAsk?: () => void }
 
-function AiFeedback({ waiting, reply, problem, onAsk }: AiState) {
-  if (waiting) return <p className="note" role="status">The AI is reading your answer…</p>;
+const THINKING_TEXT: Record<Verdict, string> = {
+  correct: "Your thinking fits the code.", partly: "Your thinking is partly right.", missed: "Your thinking doesn't fit the code.",
+};
+
+function AiFeedback({ waiting, reply, problem, onAsk, aboutThinking }: AiState & { aboutThinking?: boolean }) {
+  if (waiting) return <p className="note" role="status">The AI is reading {aboutThinking ? "your thinking" : "your answer"}…</p>;
   if (reply) {
     const parts = [["What you got right", reply.right], ["What to fix", reply.fix], ["Try this example", reply.counterexample]] as const;
     return (
       <section className="ai">
-        <h3>AI feedback</h3>
+        <h3>{aboutThinking ? THINKING_TEXT[reply.verdict] : "AI feedback"}</h3>
         {parts.map(([title, text]) => text.trim() && <div key={title}><h4>{title}</h4><p><Prose>{text}</Prose></p></div>)}
       </section>
     );
   }
   if (!onAsk && !problem) return null;
-  return <div className="ai-ask">{problem && <p className="note" role="status">{problem} You can rate it yourself below.</p>}{onAsk && <button type="button" onClick={onAsk}>{problem ? "Try the AI again" : "Ask the AI"}</button>}</div>;
+  return <div className="ai-ask">{problem && <p className="note" role="status">{problem}{!aboutThinking && " You can rate it yourself below."}</p>}{onAsk && <button type="button" onClick={onAsk}>{problem ? "Try the AI again" : "Ask the AI"}</button>}</div>;
+}
+
+/** How the learner got an answer that the app marked, and what the AI says about it. */
+export const Thinking = ({ text, ai }: { text: string; ai: AiState }) => (
+  <div className="feedback"><h4>Your thinking</h4><Mine text={text} /><AiFeedback {...ai} aboutThinking /></div>
+);
+
+/** Questions about the code after the feedback. `onAsk` is missing while AI feedback is off. */
+export function AskBox({ asked, onAsk }: { asked: Exchange[]; onAsk?: (text: string) => Promise<void> }) {
+  const [text, setText] = useState<string | null>(null);
+  const [waiting, setWaiting] = useState(false);
+  const [problem, setProblem] = useState("");
+  if (!onAsk && asked.length === 0) return null;
+  const send = async () => {
+    const ask = text?.trim();
+    if (!ask || waiting) return;
+    setWaiting(true);
+    setProblem("");
+    try {
+      await onAsk!(ask);
+      setText(null);
+    } catch (error) {
+      setProblem((error as Error).message);
+    } finally {
+      setWaiting(false);
+    }
+  };
+  return (
+    <div className="ask">
+      {asked.map((e, i) => <div key={i} className="feedback"><h4>You asked</h4><Mine text={e.ask} /><section className="ai"><h3>AI answer</h3><p><Prose>{e.reply}</Prose></p></section></div>)}
+      {onAsk && (text === null
+        ? <button type="button" onClick={() => setText("")}>{asked.length ? "Ask something else" : "Ask about this"}</button>
+        : (
+          <form onSubmit={(e) => { e.preventDefault(); void send(); }}>
+            <label>What do you want to know about this code?<textarea rows={2} autoFocus maxLength={MAX_ANSWER} readOnly={waiting} value={text} onChange={(e) => setText(e.target.value)} /></label>
+            {problem && <p className="note" role="alert">{problem}</p>}
+            {waiting ? <p className="note" role="status">The AI is thinking…</p>
+              : <p className="actions"><button type="submit" className="primary" disabled={text.trim() === ""}>Ask the AI</button><button type="button" className="quiet" onClick={() => { setText(null); setProblem(""); }}>Cancel</button></p>}
+          </form>
+        ))}
+    </div>
+  );
 }
 
 interface Props { question: Question; answer: Answer; rating: Rating | undefined; ai: AiState; onRate: (verdict: Verdict) => void }

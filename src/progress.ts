@@ -1,5 +1,5 @@
 import { findItem, followUpOf, type Item, type PartName, rounds } from "./content";
-import type { AiReply } from "./feedback";
+import type { AiReply, Exchange } from "./feedback";
 import { type Answer, mark, type Verdict } from "./marking";
 
 /** Who decided a rating. The learner can overrule the AI. */
@@ -15,8 +15,12 @@ export interface Attempt {
   submittedAt: string;
   answers: Record<string, Answer>;
   ratings: Record<string, Rating>;
-  /** What the AI said about written answers. */
+  /** How the learner got an answer that the app marks, if they said. */
+  thinking?: Record<string, string>;
+  /** What the AI said about a written answer, or about the thinking behind another answer. */
   ai?: Record<string, AiReply>;
+  /** Questions asked about the code after the feedback. */
+  asked?: Record<string, Exchange[]>;
 }
 
 export interface Flag { id: string; exerciseId: string; part: PartName; note: string; at: string }
@@ -27,6 +31,8 @@ export interface Progress {
   attempts: Attempt[];
   /** Answers typed but not submitted yet, by "item/part". */
   drafts: Record<string, Record<string, Answer>>;
+  /** Thinking typed but not submitted yet, by "item/part". */
+  thoughts?: Record<string, Record<string, string>>;
   flags: Flag[];
 }
 
@@ -35,14 +41,15 @@ export const emptyProgress = (): Progress => ({ version: 1, level: null, attempt
 export const draftKey = (item: Item) => `${item.id}/${item.part}`;
 export const itemOf = (attempt: Attempt) => findItem(attempt.exerciseId, attempt.part);
 
-export function submit(item: Item, answers: Record<string, Answer>, now: Date, id: string): Attempt {
+export function submit(item: Item, answers: Record<string, Answer>, now: Date, id: string, thoughts: Record<string, string> = {}): Attempt {
   const at = now.toISOString();
   const ratings: Attempt["ratings"] = {};
   for (const q of item.questions) {
     const { verdict } = mark(q.answer, answers[q.id]!);
     if (verdict) ratings[q.id] = { verdict, by: "app", at };
   }
-  return { id, exerciseId: item.id, part: item.part, submittedAt: at, answers, ratings };
+  const thinking = Object.fromEntries(Object.entries(thoughts).filter(([, text]) => text.trim() !== ""));
+  return { id, exerciseId: item.id, part: item.part, submittedAt: at, answers, ratings, ...(Object.keys(thinking).length > 0 && { thinking }) };
 }
 
 export const isRated = (attempt: Attempt, item: Item) => item.questions.every((q) => attempt.ratings[q.id]);

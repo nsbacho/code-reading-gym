@@ -1,10 +1,12 @@
 import { type ReactNode, useCallback, useEffect, useRef, useState } from "react";
 import { AnswerForm } from "./AnswerForm";
-import { chatText, flagsText } from "./chat";
+import { chatText, describeAnswer, flagsText } from "./chat";
 import { CodePanel, Prose } from "./Code";
 import { findItem, findSnippet, type Item, LEVELS, type PartName, type Question, rounds, TYPES } from "./content";
-import { type AiReply, aiIsOn, askForFeedback, MAX_ANSWER, readPasscode, savePasscode, SERVER } from "./feedback";
-import { type AiState, Badge, Feedback } from "./FeedbackView";
+import {
+  type AiReply, aiIsOn, askAboutCode, askAboutThinking, askForFeedback, MAX_ANSWER, MAX_EARLIER, readPasscode, savePasscode, SERVER,
+} from "./feedback";
+import { type AiState, AskBox, Badge, Feedback, Thinking } from "./FeedbackView";
 import { type Answer, emptyAnswer, isIncomplete, type Verdict } from "./marking";
 import {
   type Attempt, currentRound, draftKey, finishedRound, isRated, itemOf, latest, mistakes, overall, type Progress, submit, unfinished,
@@ -169,15 +171,17 @@ const numberOf = (item: Item, index: number) => (item.questions.length > 1 ? ind
 function Practice({ progress, update, item }: ScreenProps & { item: Item }) {
   const key = draftKey(item);
   const draft = progress.drafts[key] ?? {};
+  const thoughts = progress.thoughts?.[key] ?? {};
   const [asking, setAsking] = useState(false);
   const answers = Object.fromEntries(item.questions.map((q) => [q.id, draft[q.id] ?? emptyAnswer(q.answer)]));
   const blank = item.questions.some((q) => isIncomplete(answers[q.id]!));
   const seenBefore = item.changed && item.kind === "question" && progress.attempts.some((a) => itemOf(a)?.snippet === item.snippet);
   const send = () => {
-    const attempt = submit(item, answers, new Date(), crypto.randomUUID());
+    const attempt = submit(item, answers, new Date(), crypto.randomUUID(), thoughts);
     update((p) => {
       const { [key]: _sent, ...drafts } = p.drafts;
-      return { ...p, drafts, attempts: [...p.attempts, attempt] };
+      const { [key]: _alsoSent, ...otherThoughts } = p.thoughts ?? {};
+      return { ...p, drafts, thoughts: otherThoughts, attempts: [...p.attempts, attempt] };
     });
     swapTo(`/review/${attempt.id}`);
   };
@@ -185,6 +189,7 @@ function Practice({ progress, update, item }: ScreenProps & { item: Item }) {
     setAsking(false);
     update((p) => ({ ...p, drafts: { ...p.drafts, [key]: { ...p.drafts[key], [id]: answer } } }));
   };
+  const think = (id: string, text: string) => update((p) => ({ ...p, thoughts: { ...p.thoughts, [key]: { ...p.thoughts?.[key], [id]: text } } }));
   return (
     <Page title={item.title} eyebrow={eyebrow(item)} wide>
       <Split item={item} note={seenBefore ? "You've seen similar code before. Something is different this time." : undefined}>
@@ -193,6 +198,11 @@ function Practice({ progress, update, item }: ScreenProps & { item: Item }) {
             <li key={q.id}>
               <Prompt question={q} number={numberOf(item, i)} id={`q-${q.id}`} />
               <AnswerForm answerKey={q.answer} answer={answers[q.id]!} labelledBy={`q-${q.id}`} onChange={(a) => change(q.id, a)} />
+              {q.answer.kind !== "explain" && aiIsOn() && (
+                <label className="thinking">Explain your thinking (optional)
+                  <textarea rows={1} maxLength={MAX_ANSWER} value={thoughts[q.id] ?? ""} onChange={(e) => think(q.id, e.target.value)} />
+                </label>
+              )}
             </li>
           ))}</ol>
           {asking && <p className="tip" role="alert">You haven't finished answering. You can't change your answer after you check it.</p>}
@@ -233,6 +243,14 @@ function Review({ progress, update, attempt, item }: ScreenProps & { attempt: At
     } : a)),
   }));
   const ai = useAi(item, attempt, keepReply);
+  const askAbout = async (q: Question, ask: string) => {
+    const earlier = attempt.asked?.[q.id]?.slice(-MAX_EARLIER) ?? [];
+    const reply = await askAboutCode({ ...describe(item, attempt, q), verdict: attempt.ratings[q.id]!.verdict, thinking: attempt.thinking?.[q.id] ?? "", ask, earlier });
+    update((p) => ({
+      ...p,
+      attempts: p.attempts.map((a) => (a.id === attempt.id ? { ...a, asked: { ...a.asked, [q.id]: [...(a.asked?.[q.id] ?? []), { ask, reply }] } } : a)),
+    }));
+  };
   const list = mistakes(progress);
   const mistake = item.kind === "deeper" ? undefined : list.find((m) => m.snippet === item.snippet);
   const isFollowUp = item.kind === "followUp" || item.part === "followUp";
@@ -250,6 +268,8 @@ function Review({ progress, update, attempt, item }: ScreenProps & { attempt: At
             <Prompt question={q} number={numberOf(item, i)} />
             {attempt.ratings[q.id] && <Badge verdict={attempt.ratings[q.id]!.verdict} />}
             <Feedback question={q} answer={attempt.answers[q.id] ?? emptyAnswer(q.answer)} rating={attempt.ratings[q.id]} ai={ai.stateOf(q.id)} onRate={(v) => rate(q.id, v)} />
+            {attempt.thinking?.[q.id] && <Thinking text={attempt.thinking[q.id]!} ai={ai.stateOf(q.id)} />}
+            {attempt.ratings[q.id] && <AskBox asked={attempt.asked?.[q.id] ?? []} onAsk={aiIsOn() ? (text) => askAbout(q, text) : undefined} />}
           </li>
         ))}</ol>
         {item.picture && <section><h2>Picture it</h2><pre className="picture" tabIndex={0}>{item.picture.join("\n")}</pre></section>}
@@ -277,27 +297,35 @@ function Review({ progress, update, attempt, item }: ScreenProps & { attempt: At
 
 const sending = new Set<string>();
 
-/** Sends written answers to the AI as soon as they are submitted, and keeps track of what happened. */
+/** One question and the learner's answer to it, in the form that the feedback server expects. */
+const describe = (item: Item, attempt: Attempt, question: Question) => ({
+  item: item.id, part: item.part, question: question.id, answer: describeAnswer(question, attempt.answers[question.id]).slice(0, MAX_ANSWER),
+});
+
+/** Sends written answers and explained thinking to the AI as soon as they are submitted, and keeps track of what happened. */
 function useAi(item: Item, attempt: Attempt, keep: (questionId: string, reply: AiReply) => void) {
   const [problems, setProblems] = useState<Record<string, string>>({});
   const [, setTick] = useState(0);
   const textOf = (questionId: string) => {
     const answer = attempt.answers[questionId];
-    return answer?.kind === "explain" ? answer.text.trim() : "";
+    return answer?.kind === "explain" ? answer.text.trim() : attempt.thinking?.[questionId]?.trim() ?? "";
   };
   const ask = async (questionId: string) => {
     const key = `${attempt.id}/${questionId}`;
-    const answer = textOf(questionId);
-    if (sending.has(key) || answer === "") return;
-    if (answer.length > MAX_ANSWER) {
-      setProblems((p) => ({ ...p, [questionId]: "This answer is too long for the AI to check." }));
+    const question = item.questions.find((q) => q.id === questionId)!;
+    const text = textOf(questionId);
+    if (sending.has(key) || text === "") return;
+    if (text.length > MAX_ANSWER) {
+      setProblems((p) => ({ ...p, [questionId]: "This is too long for the AI to check." }));
       return;
     }
     sending.add(key);
     setProblems(({ [questionId]: _old, ...rest }) => rest);
     setTick((n) => n + 1);
     try {
-      keep(questionId, await askForFeedback({ item: item.id, part: item.part, question: questionId, answer }));
+      const asked = describe(item, attempt, question);
+      keep(questionId, question.answer.kind === "explain" ? await askForFeedback(asked)
+        : await askAboutThinking({ ...asked, verdict: attempt.ratings[questionId]!.verdict, thinking: text }));
     } catch (error) {
       setProblems((p) => ({ ...p, [questionId]: (error as Error).message }));
     } finally {
@@ -307,7 +335,9 @@ function useAi(item: Item, attempt: Attempt, keep: (questionId: string, reply: A
   };
   useEffect(() => {
     if (!aiIsOn()) return;
-    for (const q of item.questions) if (q.answer.kind === "explain" && !attempt.ratings[q.id]) void ask(q.id);
+    for (const q of item.questions) {
+      if (q.answer.kind === "explain" ? !attempt.ratings[q.id] : !attempt.ai?.[q.id]) void ask(q.id);
+    }
     // Only when the screen opens. Later tries come from the button.
   }, []);
   const stateOf = (questionId: string): AiState => {
@@ -326,7 +356,7 @@ function AiSettings() {
   const keep = (value: string) => { savePasscode(value); setPasscode(value); setOn(aiIsOn()); };
   return (
     <Page title="AI feedback">
-      <p>{on ? "AI feedback is on." : "AI feedback is off, so you rate sentence answers yourself."} When it's on, your sentence answers are sent to Google's Gemini to be checked. Don't put personal details in them. Everything else stays on this device.</p>
+      <p>{on ? "AI feedback is on." : "AI feedback is off, so you rate sentence answers yourself."} When it's on, you can also explain your thinking on other questions, and ask about the code after the feedback. What you write is sent to Google's Gemini, together with your answer, so don't put personal details in it. Everything else stays on this device.</p>
       <form className="settings" onSubmit={(e) => { e.preventDefault(); keep(passcode.trim()); }}>
         <label>Passcode<input type="password" autoComplete="off" value={passcode} onChange={(e) => setPasscode(e.target.value)} /></label>
         <button type="submit" className="primary" disabled={passcode.trim() === ""}>{on ? "Save passcode" : "Turn on"}</button>

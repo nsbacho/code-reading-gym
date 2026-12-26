@@ -4,10 +4,20 @@ import type { Verdict } from "./marking";
 /** What the app sends to the feedback server. The server looks up the question itself. */
 export interface FeedbackRequest { item: string; part: PartName; question: string; answer: string }
 
+/** The learner's thinking behind an answer that the app has already marked. */
+export interface ReasoningRequest extends FeedbackRequest { verdict: Verdict; thinking: string }
+
+/** One question the learner asked about the code, and the AI's answer. */
+export interface Exchange { ask: string; reply: string }
+/** A question about the code, asked after the feedback. */
+export interface AskRequest extends FeedbackRequest { verdict: Verdict; thinking: string; ask: string; earlier: Exchange[] }
+
 /** The fixed form that the AI fills in. An empty text means there is nothing to say. */
 export interface AiReply { verdict: Verdict; right: string; fix: string; counterexample: string }
 
 export const MAX_ANSWER = 1500;
+/** Only the latest questions are sent along, so a long talk doesn't cost more and more. */
+export const MAX_EARLIER = 5;
 
 export function isAiReply(value: unknown): value is AiReply {
   const r = value as AiReply | null;
@@ -36,11 +46,11 @@ const PROBLEMS: Record<number, string> = {
   429: "That's too many answers in a short time. Wait a minute, then try again.",
 };
 
-/** Asks for feedback on one written answer. Throws an Error whose message can be shown to the learner. */
-export async function askForFeedback(request: FeedbackRequest): Promise<AiReply> {
+/** Throws an Error whose message can be shown to the learner. */
+async function send(path: string, request: FeedbackRequest): Promise<unknown> {
   let response: Response;
   try {
-    response = await fetch(`${SERVER}/feedback`, {
+    response = await fetch(`${SERVER}/${path}`, {
       method: "POST",
       headers: { "Content-Type": "application/json", Authorization: `Bearer ${encodeURIComponent(readPasscode())}` },
       body: JSON.stringify(request),
@@ -51,10 +61,22 @@ export async function askForFeedback(request: FeedbackRequest): Promise<AiReply>
   }
   if (!response.ok) {
     const { error } = await response.json().catch(() => ({})) as { error?: unknown };
-    const explained = response.status >= 502 && typeof error === "string" ? error : "The AI couldn't check this answer.";
+    const explained = response.status >= 502 && typeof error === "string" ? error : "The AI couldn't answer.";
     throw new Error(PROBLEMS[response.status] ?? explained);
   }
-  const reply: unknown = await response.json().catch(() => null);
-  if (!isAiReply(reply)) throw new Error("The AI's reply couldn't be read.");
+  return response.json().catch(() => null);
+}
+
+const UNREADABLE = "The AI's reply couldn't be read.";
+async function checked(path: string, request: FeedbackRequest): Promise<AiReply> {
+  const reply = await send(path, request);
+  if (!isAiReply(reply)) throw new Error(UNREADABLE);
   return reply;
+}
+export const askForFeedback = (request: FeedbackRequest) => checked("feedback", request);
+export const askAboutThinking = (request: ReasoningRequest) => checked("reasoning", request);
+export async function askAboutCode(request: AskRequest): Promise<string> {
+  const reply = await send("ask", request) as { reply?: unknown } | null;
+  if (typeof reply?.reply !== "string" || reply.reply.trim() === "") throw new Error(UNREADABLE);
+  return reply.reply;
 }

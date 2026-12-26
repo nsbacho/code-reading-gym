@@ -146,3 +146,13 @@ test("the chat text holds the code, my answer, the key and who rated it", () => 
   const text = chatText(item, attempt(item, 4, true));
   for (const piece of [item.code[2]!, item.questions[0]!.prompt, "i | high", "(marked by the app)"]) expect(text).toContain(piece);
 });
+
+test("thinking is kept with the answer only when there is some", () => {
+  const item = findItem("branch-order.chain", "main")!;
+  const answers = { chain: perfect(item.questions[0]!) };
+  expect(submit(item, answers, new Date(), "x", { chain: " " }).thinking).toBeUndefined();
+  const saved = submit(item, answers, new Date(), "x", { chain: "else skips it" });
+  expect(saved.thinking).toEqual({ chain: "else skips it" });
+  expect(saved.ratings.chain).toMatchObject({ verdict: "correct", by: "app" });
+  expect(chatText(item, saved)).toContain("else skips it");
+});
