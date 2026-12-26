@@ -33,6 +33,7 @@ npm run test:app       # the app in a browser, at iPhone and iPad sizes
 | --- | --- |
 | `content/java/` | The code snippets and their questions, one file per level |
 | `content/archive/` | Exercises from the first version, kept so that old answers can still be read |
+| `content/handled-flags.json` | Flagged problems that have been fixed. The app removes them from every device |
 | `docs/exercise-format.md` | How to write a snippet and its questions |
 | `tools/check.mjs` | Checks snippets and runs their answers in Java |
 | `src/marking.ts` | How answers are marked |
@@ -48,6 +49,10 @@ The app syncs when it opens, when you come back to it, and shortly after each ch
 - Answers, ratings, AI replies, flags and the chosen level sync. Unfinished answers and scratch pad notes stay on the device.
 - `server/src/record.ts` keeps one record per person, in a Cloudflare Durable Object. **Renaming or removing its class in `wrangler.jsonc` deletes the synced progress.**
 - `PASSCODE` belongs to the owner. To add people, set the secret `PEOPLE` in the Cloudflare dashboard to a list such as `[{"id":"sam","passcode":"…","ai":false}]`. The `id` names the record, so a passcode can change but an `id` can't. `ai` says whether the person may use AI feedback.
+
+## Flagged problems
+
+"Copy all" on the Flagged problems page gives each problem a short id, such as `#1a2b3c4d`. When a problem is fixed, add its id (without the `#`) to `ids` in `content/handled-flags.json`, in the same change as the fix. `older` holds problems copied before there were ids. Never remove an entry, because a device that hasn't been opened for a while may still hold the flag.
 
 ## AI feedback
 

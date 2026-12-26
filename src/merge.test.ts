@@ -2,6 +2,7 @@ import { expect, test } from "vitest";
 import { ProgressRecord } from "../server/src/record";
 import { recordStorage } from "../tests/record-storage.mjs";
 import { rounds } from "./content";
+import { clearHandled } from "./flags";
 import { applyReply, unsent } from "./merge";
 import { type Attempt, currentRound, emptyProgress, mistakes, type Progress } from "./progress";
 
@@ -82,4 +83,16 @@ test("a removed flag disappears everywhere, and the newest level counts", () => 
   mac = sync(record, mac);
   expect(shared(mac)).toEqual(shared(pad));
   expect(mac).toMatchObject({ flags: [], level: 3 });
+});
+
+test("a handled flag disappears everywhere, even on a device with an older app, and other flags stay", () => {
+  const record = newRecord();
+  const flag = (id: string, exerciseId: string, minute: number) => ({ id, exerciseId, part: "main" as const, note: "", at: at(minute) });
+  const list = { ids: ["1a2b3c4d"], older: [{ exerciseId: "x", part: "main", until: at(5) }] };
+  const flags = [flag("1a2b3c4d-9", "y", 1), flag("old", "x", 5), flag("later", "x", 6), flag("other", "y", 2)];
+  let older = sync(record, { ...device(), flags });
+  const updated = sync(record, clearHandled(sync(record, device()), list));
+  older = sync(record, older);
+  for (const p of [updated, older]) expect(p.flags.map((f) => f.id)).toEqual(["other", "later"]);
+  expect(clearHandled(updated, list)).toBe(updated);
 });

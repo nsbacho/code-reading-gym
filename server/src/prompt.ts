@@ -18,7 +18,7 @@ How to judge
 
 What to write
 - right: one sentence on what the learner understood. Name it specifically. Leave it empty if there is nothing.
-- fix: one or two sentences on the most important thing to correct. Leave it empty if the verdict is "correct".
+- fix: one or two sentences on the most important thing to correct. Leave it empty if the verdict is "correct". Otherwise never leave it empty: if you can't name something to correct, the verdict is "correct".
 - counterexample: one short, concrete input or value for which the learner's reading gives a different result from the code, with both results. Only when the learner's reading is wrong and such an example exists. Otherwise leave it empty.
 
 Style
@@ -42,7 +42,7 @@ How to judge the explanation
 
 What to write
 - right: one sentence on what the learner understood. Name it specifically. Leave it empty if there is nothing.
-- fix: one or two sentences on the first step that doesn't fit the code, and what the code does there instead. If the explanation is too vague, say what is unclear. Leave it empty if the verdict is "correct".
+- fix: one or two sentences on the first step that doesn't fit the code, and what the code does there instead. If the explanation is too vague, say what is unclear. Leave it empty if the verdict is "correct". Otherwise never leave it empty: if you can't name something to correct, the verdict is "correct".
 - counterexample: one short, concrete input or change for which the learner's thinking gives a different result from the code, with both results. Only when the thinking is wrong and such an example exists. Otherwise leave it empty.
 
 Style

@@ -30,14 +30,20 @@ const THINKING_TEXT: Record<Verdict, string> = {
   correct: "Your thinking fits the code.", partly: "Your thinking is partly right.", missed: "Your thinking doesn't fit the code.",
 };
 
+const NO_FIX = "The AI didn't say what was missing. Compare your answer with the correct one, or ask about it below.";
+
 function AiFeedback({ waiting, reply, problem, onAsk, aboutThinking }: AiState & { aboutThinking?: boolean }) {
   if (waiting) return <p className="note" role="status">The AI is reading {aboutThinking ? "your thinking" : "your answer"}…</p>;
   if (reply) {
-    const parts = [["What you got right", reply.right], ["What to fix", reply.fix], ["Try this example", reply.counterexample]] as const;
+    const right = reply.verdict === "correct";
+    // "What you got right" suggests that something else was wrong, so a correct answer doesn't get these titles.
+    const parts = right
+      ? [["", reply.right], ["Worth knowing", reply.fix], ["Example", reply.counterexample]] as const
+      : [["What you got right", reply.right], ["What to fix", reply.fix.trim() || NO_FIX], ["Try this example", reply.counterexample]] as const;
     return (
       <section className="ai">
-        <h3>{aboutThinking ? THINKING_TEXT[reply.verdict] : "AI feedback"}</h3>
-        {parts.map(([title, text]) => text.trim() && <div key={title}><h4>{title}</h4><p><Prose>{text}</Prose></p></div>)}
+        <h3>{aboutThinking ? THINKING_TEXT[reply.verdict] : right ? "The AI found nothing to fix." : "AI feedback"}</h3>
+        {parts.map(([title, text]) => text.trim() && <div key={title}>{title && <h4>{title}</h4>}<p><Prose>{text}</Prose></p></div>)}
       </section>
     );
   }

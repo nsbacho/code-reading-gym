@@ -1,4 +1,5 @@
 import { findItem, type Item, type Question, TYPES } from "./content";
+import { shortId } from "./flags";
 import type { Answer } from "./marking";
 import type { Attempt, Flag } from "./progress";
 
@@ -55,5 +56,5 @@ export function chatText(item: Item, attempt: Attempt): string {
 
 export const flagsText = (flags: Flag[]) => [
   "Problems I flagged in Code Reading Gym:",
-  ...flags.map((f) => `- ${findItem(f.exerciseId, f.part)?.title ?? f.exerciseId} (${f.exerciseId}${f.part === "main" ? "" : `, ${f.part}`}): ${f.note || "no note"}`),
+  ...flags.map((f) => `- ${findItem(f.exerciseId, f.part)?.title ?? f.exerciseId} (${f.exerciseId}${f.part === "main" ? "" : `, ${f.part}`}, #${shortId(f)}): ${f.note || "no note"}`),
 ].join("\n");

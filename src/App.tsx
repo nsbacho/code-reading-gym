@@ -1,6 +1,7 @@
 import { type ReactNode, useCallback, useEffect, useRef, useState } from "react";
 import { AnswerForm } from "./AnswerForm";
 import { chatText, describeAnswer, flagsText } from "./chat";
+import { clearHandled, removeFlags } from "./flags";
 import { CodePanel, Prose } from "./Code";
 import { findItem, findSnippet, type Item, LEVELS, type PartName, type Question, rounds, TYPES } from "./content";
 import {
@@ -48,17 +49,17 @@ function useNow(): Date {
 
 export function App() {
   const [loaded] = useState(load);
-  const [progress, setProgress] = useState(loaded.progress);
+  const [progress, setProgress] = useState(() => clearHandled(loaded.progress));
   const [notSaved, setNotSaved] = useState(loaded.problem === "blocked");
   const current = useRef(progress);
   const update: Update = useCallback((change) => {
-    current.current = change(current.current);
+    current.current = clearHandled(change(current.current));
     setProgress(current.current);
     setNotSaved(!save(current.current));
   }, []);
   useEffect(() => {
     // Another tab saved something, so continue from that instead of overwriting it.
-    const changed = () => { current.current = load().progress; setProgress(current.current); };
+    const changed = () => { current.current = clearHandled(load().progress); setProgress(current.current); };
     addEventListener("storage", changed);
     return () => removeEventListener("storage", changed);
   }, []);
@@ -539,11 +540,11 @@ function Flags({ progress, update }: ScreenProps) {
     <Page title="Flagged problems">
       {progress.flags.length === 0 ? <p>Tap “Flag a problem” on any question to note something confusing or wrong.</p> : (
         <>
-          <p>Copy these and paste them into your Claude project to have them fixed.</p>
+          <p>Copy these and paste them into your Claude project to have them fixed. Fixed problems disappear from this list by themselves.</p>
           <ul className="list">{progress.flags.map((f) => (
             <li key={f.id}>
               <div><strong>{findItem(f.exerciseId, f.part)?.title ?? f.exerciseId}</strong><span>{f.note || "No note"}</span></div>
-              <button type="button" className="quiet" onClick={() => update((p) => ({ ...p, flags: p.flags.filter((x) => x.id !== f.id), removedFlags: [...(p.removedFlags ?? []), f.id] }))}>Remove</button>
+              <button type="button" className="quiet" onClick={() => update((p) => removeFlags(p, (x) => x.id === f.id))}>Remove</button>
             </li>
           ))}</ul>
           <CopyButton label="Copy all" text={() => flagsText(progress.flags)} />

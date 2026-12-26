@@ -169,6 +169,9 @@ test("copying for a chat, and flagging a problem", async ({ page, context }) => 
   await page.getByRole("button", { name: "Save flag" }).click();
   await page.goto("/#/flags");
   await expect(page.getByText("Unclear prompt")).toBeVisible();
+  await page.getByRole("button", { name: "Copy all" }).click();
+  await expect(page.getByRole("button", { name: "Copied" })).toBeVisible();
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toMatch(/\(trim-ends\.two-letters, #[0-9a-f]{8}\): Unclear prompt$/);
 });
 
 test("the code can be brought back while reading the feedback", async ({ page, isMobile }) => {
@@ -229,6 +232,36 @@ test("the AI checks a written answer, and the learner can overrule it", async ({
   await expect(page.getByText("Only positive numbers count.")).toBeVisible();
   await expect(page.locator(".badge")).toHaveText("Correct");
   expect(requests).toEqual([{ passcode: "Bearer open%20sesame", body: { item: "filtered-average.purpose", part: "main", question: "purpose", answer: "It gives the average." } }]);
+});
+
+test("a fully correct answer isn't described as partly right, and a missing fix is admitted", async ({ page }) => {
+  let next = { verdict: "correct", right: "You saw that only positive numbers count.", fix: "", counterexample: "" };
+  await page.route("https://feedback.test/feedback", (route) => route.request().method() === "OPTIONS"
+    ? route.fulfill({ status: 204, headers: cors }) : route.fulfill({ json: next, headers: cors }));
+  await turnOnAi(page);
+  const check = async () => {
+    await page.goto(written);
+    await page.getByRole("textbox").fill("The average of the positive numbers.");
+    await page.getByRole("button", { name: "Check my answer" }).click();
+    await expect(page.getByText("You saw that only positive numbers count.")).toBeVisible();
+  };
+  await check();
+  await expect(page.getByRole("heading", { name: "The AI found nothing to fix." })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "What you got right" })).toHaveCount(0);
+  await page.goto("/#/");
+  next = { ...next, verdict: "partly" };
+  await check();
+  await expect(page.getByRole("heading", { name: "What you got right" })).toBeVisible();
+  await expect(page.getByText("The AI didn't say what was missing.")).toBeVisible();
+});
+
+test("handled flags are removed when the app opens, and newer ones on the same question stay", async ({ page }) => {
+  const flag = (id: string, at: string, note: string) => ({ id, exerciseId: "starts-with-a.banana", part: "deeper", note, at });
+  const saved = { version: 1, level: null, attempts: [], drafts: {}, flags: [flag("a", "2026-12-26T17:00:00.000Z", "Handled"), flag("b", "2026-12-28T10:00:00.000Z", "Still open")] };
+  await page.addInitScript((text) => localStorage.setItem("code-reading-gym/progress", text), JSON.stringify(saved));
+  await page.goto("/#/flags");
+  await expect(page.getByText("Still open")).toBeVisible();
+  await expect(page.getByText("Handled", { exact: true })).toHaveCount(0);
 });
 
 test("when the AI can't be reached, the learner can rate the answer or try again", async ({ page }) => {
