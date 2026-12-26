@@ -13,6 +13,8 @@
   --missed: light-dark(#a92f28, #ff9f96);
   --code-ground: light-dark(#16202b, #0a1016);
   --mark: light-dark(#fff3cf, #38301a);
+  --snippet: light-dark(#5a2ca0, #d9c2ff);
+  --snippet-ground: light-dark(#e6dcfa, #3b2c5c);
   --mono: "JetBrains Mono Variable", ui-monospace, Menlo, monospace;
   font: 1.0625rem/1.5 "Atkinson Hyperlegible Next Variable", system-ui, sans-serif;
   color: var(--ink);
@@ -38,6 +40,13 @@ a { color: var(--accent); text-underline-offset: .2em; }
 .home-link::before { content: "‹ "; }
 code, pre, .mono { font-family: var(--mono); font-variant-ligatures: none; }
 code { font-size: .9em; overflow-wrap: anywhere; }
+/* Code inside a sentence. Purple means nothing else in the app. Code blocks and tables have their own look. */
+code:not(.code *, table *) {
+  /* A short piece stays on one line. A long one wraps inside its own box. */
+  display: inline-block; max-width: 100%; line-height: 1.35;
+  padding: 0 .35em; border-radius: .3em; color: var(--snippet); background: var(--snippet-ground);
+}
+.questions h2 { line-height: 1.55; }
 
 button {
   font: inherit; font-weight: 600; min-height: 2.75rem; padding: .5rem 1rem; border-radius: .5rem; cursor: pointer;

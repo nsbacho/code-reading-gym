@@ -64,6 +64,7 @@ The checker can't judge written answers, wording or level. A person has to do th
 
 - Ask for one specific thing. If a prompt says "and", it is probably two questions.
 - Say what form the answer takes when it isn't obvious, such as "in one sentence".
+- Put every piece of code in backticks, in feedback too: expressions, arrays, strings and keywords such as `` `if` ``. The app shows them in purple.
 - Write method names with parentheses, such as `` `first()` ``. The checker reports the ones it can find.
 - When a question changes an operator, write out the whole comparison, because the code may hold the same operator elsewhere.
 - When parts of the code swap places, say whether each condition moves together with its block.

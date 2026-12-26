@@ -307,11 +307,11 @@
       "slips": [
        {
         "says": "It counts the positions where the two arrays match.",
-        "why": "For {1, 2} and {2, 1}, no position matches, but the method returns 2."
+        "why": "For `{1, 2}` and `{2, 1}`, no position matches, but the method returns 2."
        },
        {
         "says": "It counts how many different values the arrays share.",
-        "why": "For {4, 4} and {4, 4}, they share one value, but the method returns 4."
+        "why": "For `{4, 4}` and `{4, 4}`, they share one value, but the method returns 4."
        }
       ]
      },
@@ -416,7 +416,7 @@
        },
        {
         "text": "4",
-        "why": "There are four comparisons, but 5 < 2 is false."
+        "why": "There are four comparisons, but `5 < 2` is false."
        }
       ]
      },
@@ -453,7 +453,7 @@
     "    return (double) sum / count;",
     "}"
    ],
-   "takeaway": "Check a summary against every if in the code. Each condition should show up in your sentence.",
+   "takeaway": "Check a summary against every `if` in the code. Each condition should show up in your sentence.",
    "questions": [
     {
      "id": "purpose",
@@ -469,7 +469,7 @@
       "slips": [
        {
         "says": "It returns the average of the array.",
-        "why": "For {4, -2, 5}, the average of all three is about 2.3, but the method returns 4.5."
+        "why": "For `{4, -2, 5}`, the average of all three is about 2.3, but the method returns 4.5."
        },
        {
         "says": "It adds the positive numbers, counts them, then divides.",
@@ -510,7 +510,7 @@
       "commonWrong": [
        {
         "text": "4.5",
-        "why": "There is no cast to double here. `sum` and `count` are both int, so the division drops the fraction."
+        "why": "There is no cast to `double` here. `sum` and `count` are both `int`, so the division drops the fraction."
        },
        {
         "text": "2.0",
@@ -518,20 +518,20 @@
        }
       ]
      },
-     "explanation": "`sum` is 9 and `count` is 2. 9 / 2 is integer division, which gives 4. The return type is double, so the method returns 4.0.",
+     "explanation": "`sum` is 9 and `count` is 2. `9 / 2` is integer division, which gives 4. The return type is `double`, so the method returns 4.0.",
      "deeper": {
-      "prompt": "The return type is already double. Why isn't that enough to keep the fraction?",
+      "prompt": "The return type is already `double`. Why isn't that enough to keep the fraction?",
       "answer": {
        "kind": "explain",
-       "model": "The division happens first, with two int values, so the fraction is already gone. Only then is the result turned into a double.",
+       "model": "The division happens first, with two `int` values, so the fraction is already gone. Only then is the result turned into a `double`.",
        "lookFor": [
-        "Did you say the division happens before the change to double?",
-        "Did you say both values are int?"
+        "Did you say the division happens before the change to `double`?",
+        "Did you say both values are `int`?"
        ],
        "slips": [
         {
          "says": "The method rounds the answer.",
-         "why": "Integer division doesn't round. It drops the fraction, so 9 / 5 gives 1, not 2."
+         "why": "Integer division doesn't round. It drops the fraction, so `9 / 5` gives 1, not 2."
         }
        ]
       }
@@ -635,7 +635,7 @@
        },
        {
         "says": "The last word.",
-        "why": "For {\"moon\", \"sun\"}, it returns \"moon\"."
+        "why": "For `{\"moon\", \"sun\"}`, it returns `\"moon\"`."
        }
       ]
      }
@@ -676,7 +676,7 @@
     "int[] data = {1, -2, 3};",
     "fixNegatives(data);"
    ],
-   "takeaway": "Only an assignment to an element, such as nums[i] = 0, changes what the array holds.",
+   "takeaway": "Only an assignment to an element, such as `nums[i] = 0`, changes what the array holds.",
    "questions": [
     {
      "id": "contents",
@@ -828,7 +828,7 @@
       "commonWrong": [
        {
         "text": "c",
-        "why": "The loop assigns the shorter string to `word`, a separate variable. The array still holds \"cat\"."
+        "why": "The loop assigns the shorter string to `word`, a separate variable. The array still holds `\"cat\"`."
        }
       ]
      },
@@ -967,7 +967,7 @@
        },
        {
         "says": "The string without its first and last two characters.",
-        "why": "For \"hello\", it returns \"ell\". Only one character is removed at each end."
+        "why": "For `\"hello\"`, it returns `\"ell\"`. Only one character is removed at each end."
        }
       ]
      },
@@ -975,10 +975,10 @@
       "prompt": "Write a precondition that would prevent every possible error, without ruling out any string that works.",
       "answer": {
        "kind": "explain",
-       "model": "`s` is not null and has at least two characters.",
+       "model": "`s` is not `null` and has at least two characters.",
        "lookFor": [
         "Did you say at least two characters?",
-        "Did you also rule out null?"
+        "Did you also rule out `null`?"
        ],
        "slips": [
         {
@@ -987,7 +987,7 @@
         },
         {
          "says": "The string is not empty.",
-         "why": "\"a\" is not empty, but it causes an error."
+         "why": "`\"a\"` is not empty, but it causes an error."
         }
        ]
       }
@@ -1020,7 +1020,7 @@
       "commonWrong": [
        {
         "text": "a",
-        "why": "1 / 2 is integer division, which gives 0. The end index is 0, so no characters are taken."
+        "why": "`1 / 2` is integer division, which gives 0. The end index is 0, so no characters are taken."
        },
        {
         "error": true,
@@ -1028,7 +1028,7 @@
        }
       ]
      },
-     "explanation": "The length is 1, and 1 / 2 is 0. `substring(0, 0)` takes no characters, which gives the empty string `\"\"`."
+     "explanation": "The length is 1, and `1 / 2` is 0. `substring(0, 0)` takes no characters, which gives the empty string `\"\"`."
     }
    }
   },
@@ -1042,7 +1042,7 @@
     "2.5"
    ],
    "trap": "Two solutions can agree on every ordinary input and still differ on an empty one.",
-   "intro": "Both methods are meant to return true if the string starts with a.",
+   "intro": "Both methods are meant to return true if the string starts with `\"a\"`.",
    "code": [
     "// Solution 1",
     "public static boolean first(String s)",
@@ -1061,18 +1061,18 @@
     {
      "id": "differ",
      "type": "comparing-solutions",
-     "prompt": "For one string, `first()` causes an error but `second()` returns false. Which string? (It isn't null.)",
+     "prompt": "For one string, `first()` causes an error but `second()` returns false. Which string? (It isn't `null`.)",
      "answer": {
       "kind": "value",
       "expected": "\"\"",
       "commonWrong": [
        {
         "text": "b",
-        "why": "Both methods return false for \"b\". `first()` needs a string with no character at index 0."
+        "why": "Both methods return false for `\"b\"`. `first()` needs a string with no character at index 0."
        },
        {
         "text": "a",
-        "why": "Both methods return true for \"a\"."
+        "why": "Both methods return true for `\"a\"`."
        }
       ]
      },
@@ -1084,7 +1084,7 @@
       "prompt": "Why doesn't `second()` cause an error for the empty string?",
       "answer": {
        "kind": "explain",
-       "model": "`indexOf()` looks for a and returns -1 when it isn't there. It never asks for a character at a particular index.",
+       "model": "`indexOf()` looks for `\"a\"` and returns -1 when it isn't there. It never asks for a character at a particular index.",
        "lookFor": [
         "Did you say `indexOf()` returns -1 when nothing is found?"
        ],
@@ -1108,7 +1108,7 @@
       "commonWrong": [
        {
         "text": "true",
-        "why": "\"banana\" contains an a, but the first one is at index 1, not 0."
+        "why": "`\"banana\"` contains an a, but the first one is at index 1, not 0."
        }
       ]
      },
@@ -1124,7 +1124,7 @@
        "slips": [
         {
          "says": "Whether the string has an a after the first letter.",
-         "why": "Index 0 passes the test too, so \"apple\" would still give true."
+         "why": "Index 0 passes the test too, so `\"apple\"` would still give true."
         }
        ]
       }
@@ -1191,7 +1191,7 @@
     }
    ],
    "followUp": {
-    "intro": "This method is meant to return true if the string ends with z.",
+    "intro": "This method is meant to return true if the string ends with `\"z\"`.",
     "code": [
      "public static boolean endsWithZ(String s)",
      "{",
@@ -1247,7 +1247,7 @@
     "",
     "System.out.println(bonus);"
    ],
-   "takeaway": "In an if / else if chain, ask which condition is true first, not which conditions are true.",
+   "takeaway": "In an `if` / `else if` chain, ask which condition is true first, not which conditions are true.",
    "questions": [
     {
      "id": "chain",
@@ -1259,19 +1259,19 @@
       "commonWrong": [
        {
         "text": "5",
-        "why": "12 > 10 is true, but that test is never reached. 12 > 5 is true first, and the rest of the chain is skipped."
+        "why": "`12 > 10` is true, but that test is never reached. `12 > 5` is true first, and the rest of the chain is skipped."
        },
        {
         "text": "6",
-        "why": "Only one part of an if / else if chain can run. The second condition is skipped once the first is true."
+        "why": "Only one part of an `if` / `else if` chain can run. The second condition is skipped once the first is true."
        },
        {
         "text": "0",
-        "why": "12 > 5 is true, so the first body runs and adds 1."
+        "why": "`12 > 5` is true, so the first body runs and adds 1."
        }
       ]
      },
-     "explanation": "12 > 5 is true, so `bonus` becomes 1. Because of `else`, the second condition is never tested.",
+     "explanation": "`12 > 5` is true, so `bonus` becomes 1. Because of `else`, the second condition is never tested.",
      "deeper": {
       "prompt": "No value of `score` can make this code print 5. Why not?",
       "answer": {
@@ -1306,7 +1306,7 @@
       "commonWrong": [
        {
         "text": "1",
-        "why": "There is no `else` here. The second `if` is tested on its own, and 12 > 10 is true."
+        "why": "There is no `else` here. The second `if` is tested on its own, and `12 > 10` is true."
        },
        {
         "text": "5",
@@ -1314,7 +1314,7 @@
        }
       ]
      },
-     "explanation": "These are two separate if statements, so both are tested. 12 passes both, and `bonus` gets 1 and then 5.",
+     "explanation": "These are two separate `if` statements, so both are tested. 12 passes both, and `bonus` gets 1 and then 5.",
      "deeper": {
       "prompt": "Suppose `score` were 8. What would this code print?",
       "answer": {
@@ -1327,11 +1327,11 @@
         },
         {
          "text": "0",
-         "why": "8 > 5 is true, so the first body runs."
+         "why": "`8 > 5` is true, so the first body runs."
         }
        ]
       },
-      "explanation": "8 > 5 is true and 8 > 10 is false, so only 1 is added.",
+      "explanation": "`8 > 5` is true and `8 > 10` is false, so only 1 is added.",
       "check": {
        "replace": [
         [
@@ -1486,7 +1486,7 @@
        }
       ]
      },
-     "explanation": "6 is even, so 1 is added. The rest of the chain is skipped, even though 7 > 3."
+     "explanation": "6 is even, so 1 is added. The rest of the chain is skipped, even though `7 > 3`."
     }
    }
   },
@@ -1553,7 +1553,7 @@
         }
        ]
       },
-      "explanation": "The second 8 would count as well, because 8 >= 8 is true.",
+      "explanation": "The second 8 would count as well, because `8 >= 8` is true.",
       "check": {
        "replace": [
         [
@@ -1577,7 +1577,7 @@
       "slips": [
        {
         "says": "How often the temperature goes up.",
-        "why": "In {5, 1, 2}, it goes up once, from 1 to 2, but `changes` stays 0 because 2 is lower than 5."
+        "why": "In `{5, 1, 2}`, it goes up once, from 1 to 2, but `changes` stays 0 because 2 is lower than 5."
        },
        {
         "says": "The highest temperature.",
