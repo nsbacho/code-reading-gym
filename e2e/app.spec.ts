@@ -523,6 +523,14 @@ test("scratch pad notes follow the question to its feedback, and are then cleare
   await pencil(page, "pen");
   expect(await inked(page)).toBe(false);
   await page.getByRole("button", { name: "Undo" }).click();
+  // With the eraser chosen, the pencil switches back to writing. Pressed again, it hides the pad and keeps the notes.
+  await page.getByRole("button", { name: "Pen", exact: true }).click();
+  await expect(page.locator("canvas")).toBeVisible();
+  await page.getByRole("button", { name: "Hide scratch pad" }).click();
+  await expect(page.locator("canvas")).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Eraser" })).toHaveCount(0);
+  await page.getByRole("button", { name: "Scratch pad" }).click();
+  expect(await inked(page)).toBe(true);
   await page.reload();
   expect(await inked(page)).toBe(true);
   await page.getByRole("textbox").fill("1");

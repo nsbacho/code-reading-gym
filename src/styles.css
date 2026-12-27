@@ -285,7 +285,7 @@ th { text-align: left; font-weight: 600; padding: .25rem .5rem; }
 .sleek textarea::placeholder { color: var(--muted); opacity: 1; }
 .trace td:last-child { width: 2.75rem; } .trace > .icon-button { margin-top: .25rem; background: var(--fill); } .trace td .icon-button { color: var(--muted); }
 
-.scratch .tools { flex-wrap: nowrap; gap: .25rem; } .scratch .tools .icon-button { padding: 0; } .scratch .tools [aria-pressed=true] { color: var(--ground); background: var(--ink); } .scratch .last { margin-left: auto; }
+.scratch .tools { flex-wrap: nowrap; gap: .25rem; } .scratch .tools .icon-button { padding: 0; } .scratch .tools [aria-pressed=true] { color: var(--ground); background: var(--ink); }
 .scratch canvas { border-color: var(--line); border-radius: 1rem; }
 
 .sleek .questions > li:last-child { padding-bottom: 0; }
