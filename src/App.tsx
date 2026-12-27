@@ -11,10 +11,11 @@ import {
 import { type AiState, AskBox, Badge, Feedback, Thinking } from "./FeedbackView";
 import { type Answer, emptyAnswer, isIncomplete, type Verdict } from "./marking";
 import {
-  type Attempt, currentRound, draftKey, finishedRound, isFollowUp, isRated, itemOf, latest, mistakes, overall, type Progress, results, REVIEW_AFTER_DAYS, reviewIds,
+  type Attempt, currentRound, draftKey, finishedRound, isFollowUp, isOpen, isRated, itemOf, latest, mistakes, overall, type Progress, results, REVIEW_AFTER_DAYS, reviewIds,
   type Review as DueReview, reviews, roundAnswer, submit, unfinished, wouldBeReview,
 } from "./progress";
 import { feedbackPad, forgetFeedbackNotes, hasInk, moveNotes, questionPad, readNotes } from "./scratch";
+import { type Choice, isBackReworded, opinionOf, setOpinion } from "./opinions";
 import { ScratchPad } from "./ScratchPad";
 import { load, save } from "./storage";
 import { SyncIcon, SyncLine, SyncMark } from "./SyncStatus";
@@ -114,7 +115,7 @@ function Page({ title, eyebrow, children }: { title: string; eyebrow?: string; c
 }
 
 /** A question or its feedback. It is wider than the other pages, with icons in place of most words. */
-function QuestionPage({ title, eyebrow, update, item, children }: { title: string; eyebrow: string; update: Update; item: Item; children: ReactNode }) {
+function QuestionPage({ title, eyebrow, flags, children }: { title: string; eyebrow: string; flags?: { update: Update; item: Item }; children: ReactNode }) {
   useEffect(() => { document.title = `${title} · Code Reading Gym`; }, [title]);
   const [flagging, setFlagging] = useState<"no" | "open" | "saved">("no");
   return (
@@ -123,9 +124,9 @@ function QuestionPage({ title, eyebrow, update, item, children }: { title: strin
         <HomeButton />
         <div><p className="eyebrow unseen">{eyebrow}</p><h1>{title}</h1></div>
         <SyncIcon />
-        <IconButton icon="flag" label="Flag a problem" aria-pressed={flagging === "open"} onClick={() => setFlagging(flagging === "open" ? "no" : "open")} />
+        {flags && <IconButton icon="flag" label="Flag a problem" aria-pressed={flagging === "open"} onClick={() => setFlagging(flagging === "open" ? "no" : "open")} />}
       </header>
-      {flagging === "open" && <FlagForm update={update} item={item} onDone={(saved) => setFlagging(saved ? "saved" : "no")} />}
+      {flags && flagging === "open" && <FlagForm {...flags} onDone={(saved) => setFlagging(saved ? "saved" : "no")} />}
       {flagging === "saved" && <p className="tip" role="status">Saved to Flagged problems.</p>}
       {children}
     </main>
@@ -206,7 +207,7 @@ function PracticeStart({ progress, update }: ScreenProps) {
           );
         })}</ol>
         {round.next
-          ? <button type="button" className="primary" onClick={() => go(doPath(round.next!))}>{round.next === round.items[0] ? "Start the round" : "Next question"}</button>
+          ? <button type="button" className="primary" onClick={() => go(doPath(round.next!))}>{round.next === round.items[0] && !round.items.some((e) => roundAnswer(progress, e)) ? "Start the round" : "Next question"}</button>
           : <><p>You've answered every level {level} question.</p><button type="button" className="primary" onClick={() => go(`/round/${level}/${round.number}`)}>See how the round went</button></>}
       </section>
     </Page>
@@ -237,6 +238,7 @@ function Practice({ progress, update, item, asReview }: ScreenProps & { item: It
   const [review] = useState(() => wouldBeReview(progress, item, asReview));
   const blank = item.questions.some((q) => isIncomplete(answers[q.id]!));
   const seenBefore = !review && item.changed && item.kind === "question" && progress.attempts.some((a) => itemOf(a)?.snippet === item.snippet);
+  const reworded = isBackReworded(progress, item);
   // Another device may answer this question while it is open here.
   const [known] = useState(() => latest(progress, item)?.id);
   const [sent, setSent] = useState(false);
@@ -259,8 +261,8 @@ function Practice({ progress, update, item, asReview }: ScreenProps & { item: It
   };
   const think = (id: string, text: string) => update((p) => ({ ...p, thoughts: { ...p.thoughts, [key]: { ...p.thoughts?.[key], [id]: text } } }));
   return (
-    <QuestionPage title={titleOf(item, review)} eyebrow={eyebrow(item, review)} update={update} item={item}>
-      <Split item={item} pad={questionPad(key)} note={seenBefore ? "You've seen similar code before. Something is different this time." : undefined}>
+    <QuestionPage title={titleOf(item, review)} eyebrow={eyebrow(item, review)} flags={{ update, item }}>
+      <Split item={item} pad={questionPad(key)} note={reworded ? "You rated this question unclear, so it has been reworded." : seenBefore ? "You've seen similar code before. Something is different this time." : undefined}>
         {elsewhere && <p className="tip" role="status">You've already answered this question on another device. <a href={`#/review/${elsewhere.id}`}>See that answer</a> or <a href="#/practice">go to the next question</a>.</p>}
         <form onSubmit={(e) => { e.preventDefault(); if (blank && !asking) setAsking(true); else send(); }}>
           <ol className="questions">{item.questions.map((q, i) => {
@@ -363,7 +365,7 @@ function Review({ progress, update, attempt, item }: ScreenProps & { attempt: At
     <AskBox asked={attempt.asked?.[q.id] ?? []} open={askingAbout === q.id} onAsk={(text) => askAbout(q, text)} onClose={() => setAskingAbout(undefined)} />
   );
   return (
-    <QuestionPage title={titleOf(item, isReview)} eyebrow={eyebrow(item, isReview)} update={update} item={item}>
+    <QuestionPage title={titleOf(item, isReview)} eyebrow={eyebrow(item, isReview)}>
       <Split item={item} pad={hadNotes ? feedbackPad(attempt.id) : undefined}>
         <ol className="questions">{item.questions.map((q, i) => (
           <li key={q.id}>
@@ -385,11 +387,13 @@ function Review({ progress, update, attempt, item }: ScreenProps & { attempt: At
                   <p className="unseen">{isFollowUp(item) ? "This will come back as a follow-up" : "A follow-up with different code will be ready"} {mistake.dueOn <= now ? "now" : day.format(mistake.dueOn)}.</p>
                   <p aria-hidden="true">{mistake.dueOn <= now ? "Now" : day.format(mistake.dueOn)}</p>
                 </Titled>
+              : overall(attempt) !== "correct" ? null
               : isReview ? <p>You still have it. It goes to the back of the line for review.</p>
               : isFollowUp(item) && <p>That clears it from your follow-ups.</p>)}
+          {rated && item.kind !== "archived" && <RateQuestion progress={progress} update={update} item={item} />}
           <div className="row">
             {alone && askButton(alone)}
-            {rated && deeper && !latest(progress, deeper) && <IconButton icon="deeper" label="Go deeper with this code" className="filled" onClick={() => go(doPath(deeper))} />}
+            {rated && deeper && isOpen(progress, deeper) && <IconButton icon="deeper" label="Go deeper with this code" className="filled" onClick={() => go(doPath(deeper))} />}
             {rated && isReview && !nextReview && anyReview && <IconButton icon="again" label="Review another now" className="filled" onClick={() => go(reviewPath(anyReview.item))} />}
             <CopyButton icon="copy" label="Copy for chat" text={() => chatText(item, attempt)} />
             {rated && <IconButton icon="next" label={onward[0]} className="primary" onClick={() => go(onward[1])} />}
@@ -397,6 +401,28 @@ function Review({ progress, update, attempt, item }: ScreenProps & { attempt: At
         </section>
       </Split>
     </QuestionPage>
+  );
+}
+
+const OPINIONS: Record<Choice, { label: string; effect: string }> = {
+  good: { label: "Good", effect: "This question stays for good." },
+  unclear: { label: "Unclear", effect: "This question stays away until it has been reworded." },
+  drop: { label: "Drop", effect: "This question won't come up again." },
+};
+
+/** What the learner thinks of the question itself. One tap is enough, and tapping the same button again takes it back. */
+function RateQuestion({ progress, update, item }: ScreenProps & { item: Item }) {
+  const opinion = opinionOf(progress, item);
+  const keep = (choice: Choice | "none", note: string) => update((p) => setOpinion(p, item, choice, note, new Date()));
+  return (
+    <fieldset className="opinion">
+      <legend>Rate this question</legend>
+      <div className="row">{(Object.keys(OPINIONS) as Choice[]).map((choice) => (
+        <button key={choice} type="button" aria-pressed={opinion?.choice === choice} onClick={() => keep(opinion?.choice === choice ? "none" : choice, opinion?.note ?? "")}>{OPINIONS[choice].label}</button>
+      ))}</div>
+      <p className="state" role="status">{opinion && OPINIONS[opinion.choice].effect}</p>
+      {opinion && <textarea rows={1} maxLength={MAX_ANSWER} aria-label="Add a note (optional)" placeholder="Add a note (optional)" value={opinion.note} onChange={(e) => keep(opinion.choice, e.target.value)} />}
+    </fieldset>
   );
 }
 
@@ -615,9 +641,10 @@ function Past({ progress }: ScreenProps) {
       {progress.attempts.length === 0 ? <p>Your answers are kept here with their feedback.</p> : (
         <ul className="list">{progress.attempts.toReversed().map((a) => {
           const item = itemOf(a);
+          const opinion = item && opinionOf(progress, item);
           return item && (
             <li key={a.id}>
-              <div><a href={`#/review/${a.id}`}>{titleOf(item, reviewed.has(a.id))}</a><span>{eyebrow(item, reviewed.has(a.id))}, {day.format(new Date(a.submittedAt))}</span></div>
+              <div><a href={`#/review/${a.id}`}>{titleOf(item, reviewed.has(a.id))}</a><span>{eyebrow(item, reviewed.has(a.id))}, {day.format(new Date(a.submittedAt))}{opinion && `, rated ${OPINIONS[opinion.choice].label}`}</span></div>
               {isRated(a, item) ? <Badge verdict={overall(a)} /> : <span className="state">Needs rating</span>}
             </li>
           );
@@ -630,7 +657,7 @@ function Past({ progress }: ScreenProps) {
 function Flags({ progress, update }: ScreenProps) {
   return (
     <Page title="Flagged problems">
-      {progress.flags.length === 0 ? <p>Tap the flag at the top of any question to note something confusing or wrong.</p> : (
+      {progress.flags.length === 0 ? <p>Tap the flag at the top of a question to note something wrong before you answer. After you answer, rate the question instead.</p> : (
         <>
           <p>Copy these and paste them into your Claude project to have them fixed. Fixed problems disappear from this list by themselves.</p>
           <ul className="list">{progress.flags.map((f) => (

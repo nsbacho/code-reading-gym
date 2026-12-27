@@ -221,6 +221,8 @@ test("copying for a chat, and flagging a problem", async ({ page, context }) => 
   await page.getByRole("button", { name: "Copy for chat" }).click();
   await expect(page.getByRole("button", { name: "Copied" })).toBeVisible();
   expect(await page.evaluate(() => navigator.clipboard.readText())).toContain(question.prompt);
+  await expect(page.getByRole("button", { name: "Flag a problem" })).toHaveCount(0);
+  await page.goto("/#/do/trim-ends.two-letters/main");
   await page.getByRole("button", { name: "Flag a problem" }).click();
   await page.getByLabel("What's wrong or confusing?").fill("Unclear prompt");
   await page.getByRole("button", { name: "Save flag" }).click();
@@ -229,6 +231,54 @@ test("copying for a chat, and flagging a problem", async ({ page, context }) => 
   await page.getByRole("button", { name: "Copy all" }).click();
   await expect(page.getByRole("button", { name: "Copied" })).toBeVisible();
   expect(await page.evaluate(() => navigator.clipboard.readText())).toMatch(/\(trim-ends\.two-letters, #[0-9a-f]{8}\): Unclear prompt$/);
+});
+
+test("rating a question takes one tap, and a dropped one doesn't come back", async ({ page }) => {
+  const [first] = snippets;
+  await page.goto(`/#/do/${first.id}.${first.questions[0].id}/main`);
+  await expect(page.getByRole("group", { name: "Rate this question" })).toHaveCount(0);
+  await answer(page, first.questions[0], true);
+  const rating = page.getByRole("group", { name: "Rate this question" });
+  const button = (name: string) => rating.getByRole("button", { name, exact: true });
+  await button("Unclear").click();
+  await expect(rating.getByRole("status")).toHaveText("This question stays away until it has been reworded.");
+  await rating.getByLabel("Add a note (optional)").fill("Which array?");
+  await noSidewaysScroll(page);
+  await page.reload();
+  await expect(rating.getByLabel("Add a note (optional)")).toHaveValue("Which array?");
+  await button("Drop").click();
+  await expect(button("Drop")).toHaveAttribute("aria-pressed", "true");
+  await expect(button("Unclear")).toHaveAttribute("aria-pressed", "false");
+  const feedback = page.url();
+  await page.goto("/#/past");
+  await expect(page.getByText(/rated Drop$/)).toBeVisible();
+  // Its follow-up and Go deeper question are rated apart from it, so they still come up.
+  for (const next of [first.followUp.question, first.questions[0].deeper]) {
+    await page.goto("/#/follow-ups");
+    await page.getByRole("button", { name: "Review one now" }).click();
+    await answer(page, next, true);
+    await button("Drop").click();
+  }
+  await page.goto("/#/follow-ups");
+  await expect(page.getByRole("button", { name: "Review one now" })).toHaveCount(0);
+  await page.goto("/#/");
+  await expect(page.getByRole("link", { name: "Stats" })).toContainText("1 of 1 correct");
+  await page.goto(feedback);
+  await button("Drop").click();
+  await expect(rating.getByRole("status")).toHaveText("");
+  await page.goto("/#/follow-ups");
+  await expect(page.getByRole("button", { name: "Review one now" })).toBeVisible();
+});
+
+test("dropping a missed follow-up doesn't claim that it was answered correctly", async ({ page }) => {
+  const [first] = snippets;
+  await page.goto(`/#/do/${first.id}.${first.questions[0].id}/main`);
+  await answer(page, first.questions[0], false);
+  await page.goto(`/#/do/${first.id}.follow-up/main`);
+  await answer(page, first.followUp.question, false);
+  await expect(page.getByText(/This will come back as a follow-up/)).toBeVisible();
+  await page.getByRole("button", { name: "Drop", exact: true }).click();
+  await expect(page.getByText(/This will come back as a follow-up|That clears it|You still have it/)).toHaveCount(0);
 });
 
 test("the code can be brought back while reading the feedback", async ({ page, isMobile }) => {

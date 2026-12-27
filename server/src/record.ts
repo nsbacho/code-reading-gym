@@ -1,5 +1,6 @@
 // One learner's progress record. Cloudflare keeps each record in a small database of its own, so records never mix.
-import { type Item, mergeItems, type SyncReply, type SyncRequest } from "../../src/merge";
+import { type Item, mergeItems, SYNC_FORMAT, type SyncReply, type SyncRequest } from "../../src/merge";
+import type { Opinion } from "../../src/opinions";
 import type { Flag } from "../../src/progress";
 
 /** The part of Cloudflare's storage that a record uses. */
@@ -18,7 +19,7 @@ export class ProgressRecord {
   }
 
   /** Merges what a device sent, and returns everything that the device doesn't have yet. */
-  sync({ since, items }: SyncRequest): Pick<SyncReply, "rev" | "items"> {
+  sync({ since, items, format = 1 }: SyncRequest): Pick<SyncReply, "rev" | "items" | "format"> {
     const { sql } = this.storage;
     return this.storage.transactionSync(() => {
       const before = Number(sql.exec("SELECT COALESCE(MAX(rev), 0) AS rev FROM items").toArray()[0]!.rev);
@@ -33,7 +34,11 @@ export class ProgressRecord {
         changed = true;
       }
       const newer = sql.exec("SELECT kind, id, body FROM items WHERE rev > ? ORDER BY rev", since).toArray();
-      return { rev: changed ? next : before, items: newer.map(({ kind, id, body }) => ({ kind, id, body: JSON.parse(body as string) }) as Item) };
+      const known = newer.filter(({ kind }) => format >= SYNC_FORMAT || kind !== "opinion");
+      return {
+        rev: changed ? next : before, items: known.map(({ kind, id, body }) => ({ kind, id, body: JSON.parse(body as string) }) as Item),
+        ...(format >= SYNC_FORMAT && { format: SYNC_FORMAT }),
+      };
     });
   }
 
@@ -43,8 +48,14 @@ export class ProgressRecord {
     return bodies.filter((body): body is Flag => !("removed" in body)).sort((a, b) => Date.parse(a.at) - Date.parse(b.at));
   }
 
+  /** What the learner thinks of the questions, oldest first. Changes nothing. */
+  opinions(): Opinion[] {
+    const bodies = this.storage.sql.exec("SELECT body FROM items WHERE kind = 'opinion'").toArray().map(({ body }) => JSON.parse(body as string) as Opinion);
+    return bodies.sort((a, b) => Date.parse(a.at) - Date.parse(b.at));
+  }
+
   async fetch(request: Request): Promise<Response> {
-    if (request.method === "GET") return Response.json(this.flags());
+    if (request.method === "GET") return Response.json({ flags: this.flags(), opinions: this.opinions() });
     return Response.json(this.sync(await request.json() as SyncRequest));
   }
 }

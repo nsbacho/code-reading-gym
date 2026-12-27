@@ -3,7 +3,8 @@ import { findItem, type Item, type Question } from "../../src/content";
 import { type Exchange, type FeedbackRequest, isAiReply, MAX_ANSWER, MAX_EARLIER } from "../../src/feedback";
 import { isHandled, shortId } from "../../src/flags";
 import type { Verdict } from "../../src/marking";
-import type { Item as SyncItem, SyncReply, SyncRequest } from "../../src/merge";
+import { type Item as SyncItem, opinionId, type SyncReply, type SyncRequest } from "../../src/merge";
+import { isAboutOldWording, type Opinion } from "../../src/opinions";
 import type { Flag } from "../../src/progress";
 import { AiProblem, askModel, type Settings } from "./gemini";
 import { findPerson, type PeopleSettings, samePasscode } from "./people";
@@ -17,7 +18,7 @@ interface Limit { limit: (options: { key: string }) => Promise<{ success: boolea
 export interface Env extends Settings, PeopleSettings {
   /** The app's address. Browsers block other sites from reading replies. */
   APP_ORIGIN: string;
-  /** Optional. Whoever has it can read the owner's open flags, and nothing else. */
+  /** Optional. Whoever has it can read the owner's open flags and question ratings, and nothing else. */
   READ_KEY?: string;
   LIMIT: Limit;
   SYNC_LIMIT: Limit;
@@ -83,6 +84,10 @@ function isSyncItem(value: unknown): value is SyncItem {
   if (JSON.stringify(body).length > MAX_SYNC_ITEM) return false;
   if (kind === "level") return id === "level" && Number.isInteger(body.level) && typeof body.at === "string";
   if (kind === "flag") return body.removed === true || (body.id === id && isText(body.exerciseId) && isText(body.part) && typeof body.note === "string" && isDate(body.at));
+  if (kind === "opinion") {
+    return isText(body.exerciseId) && isText(body.part) && id === `${body.exerciseId}/${body.part}`
+      && ["good", "unclear", "drop", "none"].includes(body.choice as string) && typeof body.note === "string" && isDate(body.at);
+  }
   return kind === "attempt" && body.id === id && isText(body.exerciseId) && isText(body.part) && isDate(body.submittedAt)
     && isObject(body.answers) && isObject(body.ratings) && Object.values(body.ratings).every((r) => isObject(r) && isVerdict(r.verdict) && isText(r.by) && isDate(r.at));
 }
@@ -96,18 +101,19 @@ async function sync(request: Request, env: Env): Promise<Result> {
   const person = await findPerson(readPasscode(request), env);
   if (!person) return problem(401, "Wrong passcode");
   const asked = await request.json().catch(() => null) as Partial<SyncRequest> | null;
-  if (!isObject(asked) || !Number.isInteger(asked.since) || !Array.isArray(asked.items) || !asked.items.every(isSyncItem)) return problem(400, "The request isn't valid");
+  if (!isObject(asked) || !Number.isInteger(asked.since) || !Array.isArray(asked.items) || !asked.items.every(isSyncItem)
+    || !(asked.format === undefined || Number.isInteger(asked.format))) return problem(400, "The request isn't valid");
   // Without this check, entering someone else's passcode would mix two people's progress.
   if (asked.person !== undefined && asked.person !== person.id) return problem(409, "This progress belongs to someone else");
   const record = env.RECORDS.get(env.RECORDS.idFromName(person.id) as never);
-  const response = await record.fetch("https://record/", { method: "POST", body: JSON.stringify({ since: asked.since, items: asked.items }) });
+  const response = await record.fetch("https://record/", { method: "POST", body: JSON.stringify({ since: asked.since, items: asked.items, format: asked.format }) });
   if (!response.ok) return problem(502, "The progress record couldn't be read");
-  const reply: SyncReply = { person: person.id, ai: person.ai, ...await response.json() as Pick<SyncReply, "rev" | "items"> };
+  const reply: SyncReply = { person: person.id, ai: person.ai, ...await response.json() as Pick<SyncReply, "rev" | "items" | "format"> };
   return { status: 200, body: reply };
 }
 
-/** Lists the owner's open flags for whoever fixes the questions. The key for it opens nothing else, and a passcode doesn't work here. */
-async function openFlags(request: Request, env: Env): Promise<Result> {
+/** Lists the owner's open flags, or their ratings of the questions, for whoever fixes the questions. The key for it opens nothing else, and a passcode doesn't work here. */
+async function readList(list: "flags" | "ratings", request: Request, env: Env): Promise<Result> {
   // Copying a key in a terminal often takes a line break along, which a request can't hold.
   const key = env.READ_KEY?.trim();
   if (!key) return problem(503, "The server is missing its read key.");
@@ -115,14 +121,16 @@ async function openFlags(request: Request, env: Env): Promise<Result> {
   if (!(await samePasscode(readPasscode(request).trim(), key))) return problem(401, "Wrong key");
   const response = await env.RECORDS.get(env.RECORDS.idFromName("owner") as never).fetch("https://record/", { method: "GET" });
   if (!response.ok) return problem(502, "The progress record couldn't be read");
-  const flags = await response.json() as Flag[];
+  const { flags, opinions } = await response.json() as { flags: Flag[]; opinions: Opinion[] };
+  // An unclear question that has been reworded waits for a new rating.
+  if (list === "ratings") return { status: 200, body: { ratings: opinions.filter((o) => o.choice !== "none" && !isAboutOldWording(opinionId(o), o.at)) } };
   // A fixed flag stays in the record until a device opens the app, so it is left out here.
   return { status: 200, body: { flags: flags.filter((flag) => !isHandled(flag)).map((flag) => ({ ...flag, id: shortId(flag) })) } };
 }
 
 async function answer(request: Request, env: Env): Promise<Result> {
   const { pathname } = new URL(request.url);
-  if (pathname === "/flags") return request.method === "GET" ? openFlags(request, env) : problem(405, "Use GET");
+  if (pathname === "/flags" || pathname === "/ratings") return request.method === "GET" ? readList(pathname === "/flags" ? "flags" : "ratings", request, env) : problem(405, "Use GET");
   const task = TASKS[pathname];
   if (!task && pathname !== "/sync") return problem(404, "Not found");
   if (request.method !== "POST") return problem(405, "Use POST");

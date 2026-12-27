@@ -1,7 +1,7 @@
 // Keeps this device's progress in step with the learner's other devices. Everything still works without a connection.
 import { createContext, type RefObject, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { allowAi, readPasscode, SERVER } from "./feedback";
-import { applyReply, type SyncReply, type SyncRequest, unsent } from "./merge";
+import { applyReply, SYNC_FORMAT, syncedUpTo, type SyncReply, type SyncRequest, unsent } from "./merge";
 import type { Progress } from "./progress";
 
 export interface Sync {
@@ -70,7 +70,7 @@ export function useSync(progress: Progress, current: RefObject<Progress>, update
       try {
         const { sync } = current.current;
         const items = unsent(current.current);
-        const reply = await exchange({ ...(sync && { person: sync.person }), since: sync?.rev ?? 0, items });
+        const reply = await exchange({ ...(sync && { person: sync.person }), since: syncedUpTo(current.current), items, format: SYNC_FORMAT });
         if (readPasscode() !== passcode) { again.current = true; continue; }
         allowAi(reply.ai);
         if (sync && reply.rev < sync.rev) {
@@ -93,14 +93,14 @@ export function useSync(progress: Progress, current: RefObject<Progress>, update
     setTick((n) => n + 1);
   }, [current, update]);
 
-  const { attempts, flags, removedFlags, level, sync } = progress;
-  const waiting = useMemo(() => (on ? unsent(current.current).length : 0), [on, attempts, flags, removedFlags, level, sync, current]);
+  const { attempts, flags, removedFlags, opinions, level, sync } = progress;
+  const waiting = useMemo(() => (on ? unsent(current.current).length : 0), [on, attempts, flags, removedFlags, opinions, level, sync, current]);
   // Send changes shortly after they are made.
   useEffect(() => {
     if (waiting === 0) return;
     const timer = setTimeout(syncNow, AFTER_CHANGE);
     return () => clearTimeout(timer);
-  }, [waiting, attempts, flags, level, syncNow]);
+  }, [waiting, attempts, flags, opinions, level, syncNow]);
 
   useEffect(() => {
     void syncNow();
