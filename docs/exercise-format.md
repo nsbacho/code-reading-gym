@@ -19,7 +19,7 @@ The app asks one question at a time. Snippets take turns in sets of eight, in fi
 | `usage` (optional) | Code that uses it, shown below `code`, as a list of lines |
 | `takeaway` | One sentence to remember |
 | `questions` | Two or more questions, in the order of the rounds |
-| `followUp` | Different code that sets the same trap, with one `question`. It comes back the day after a miss |
+| `followUp` | Different code that sets the same trap, with one `question`. It comes back the day after a miss, or as a review a week after a correct answer |
 | `proofs` (optional) | Claims made in the feedback, checked by running them. Never shown |
 
 ## One question

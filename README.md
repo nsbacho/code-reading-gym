@@ -1,6 +1,6 @@
 # Code Reading Gym
 
-An offline web app for practicing reading Java, for AP Computer Science A and beyond. You read a short piece of code, answer one question about it, and get feedback aimed at likely misreadings. The same code comes back in later rounds with a different question, sometimes with a small change. Anything you miss comes back on a later day with different code.
+An offline web app for practicing reading Java, for AP Computer Science A and beyond. You read a short piece of code, answer one question about it, and get feedback aimed at likely misreadings. The same code comes back in later rounds with a different question, sometimes with a small change. Anything you miss comes back on a later day with different code. On days without a follow-up, up to three things you got right at least a week ago come back for review.
 
 Progress is kept on your device, and there are no accounts. With a passcode, it also syncs between your devices through a private server, and AI feedback sends what you write to an AI company. Without a passcode, nothing you type is sent anywhere. Scratch pad notes are never sent, and are deleted when you leave the feedback.
 
@@ -37,7 +37,7 @@ npm run test:app       # the app in a browser, at iPhone and iPad sizes
 | `docs/exercise-format.md` | How to write a snippet and its questions |
 | `tools/check.mjs` | Checks snippets and runs their answers in Java |
 | `src/marking.ts` | How answers are marked |
-| `src/progress.ts` | Rounds, follow-ups and stats |
+| `src/progress.ts` | Rounds, follow-ups, reviews and stats. `REVIEW_AFTER_DAYS` and `REVIEWS_PER_DAY` set when reviews come up |
 | `src/merge.ts` | How progress from several devices is combined |
 | `src/App.tsx` | The screens |
 

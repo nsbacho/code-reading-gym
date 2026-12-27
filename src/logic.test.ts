@@ -2,7 +2,7 @@ import { describe, expect, test } from "vitest";
 import { chatText } from "./chat";
 import { findItem, followUpOf, type Item, ITEMS, type Question, rounds, SNIPPETS } from "./content";
 import { type Answer, caseIsRight, emptyAnswer, isIncomplete, mark, sameValue } from "./marking";
-import { type Attempt, currentRound, emptyProgress, finishedRound, isRated, latest, mistakes, overall, type Progress, submit, unfinished } from "./progress";
+import { type Attempt, currentRound, emptyProgress, finishedRound, isRated, latest, mistakes, overall, type Progress, reviewIds, reviews, submit, unfinished } from "./progress";
 
 const perfect = (q: Question): Answer => {
   const key = q.answer;
@@ -118,6 +118,46 @@ describe("progress", () => {
       const before = seen.slice(0, i).findLastIndex((other) => other.snippet === item.snippet);
       if (before !== -1) expect(i - before).toBeGreaterThan(4);
     });
+  });
+});
+
+describe("reviews", () => {
+  const items = rounds(2)[0]!;
+  const on = (day: number) => new Date(2027, 0, day, 8);
+  const ready = (progress: Progress, day: number) => reviews(progress, on(day)).ready.map((r) => r.snippet);
+  const right = (index: number, day: number) => attempt(items[index]!, day, true);
+  const reviewed = (index: number, day: number, good = true) => attempt(followUpOf(items[index]!.snippet), day, good);
+  const names = (...indexes: number[]) => indexes.map((i) => items[i]!.snippet);
+
+  test("start seven days after the last answer about the snippet, with its follow-up question", () => {
+    const progress = withAttempts(right(0, 4));
+    expect(reviews(progress, on(10))).toEqual({ ready: [], nextOn: new Date(2027, 0, 11) });
+    expect(reviews(progress, on(11))).toEqual({ ready: [{ snippet: first.snippet, followUp, dueOn: new Date(2027, 0, 11) }] });
+    const laterQuestion = attempt(rounds(2)[1]!.find((i) => i.snippet === first.snippet)!, 9, true);
+    expect(ready(withAttempts(right(0, 4), laterQuestion), 11)).toEqual([]);
+    expect(reviews(emptyProgress(), on(4))).toEqual({ ready: [] });
+  });
+  test("come three a day, the longest unseen first", () => {
+    const seen = [right(3, 1), right(0, 2), right(1, 2), right(2, 3), right(4, 4)];
+    expect(ready(withAttempts(...seen), 20)).toEqual(names(3, 0, 1));
+    expect(ready(withAttempts(...seen, reviewed(3, 20)), 20)).toEqual(names(0, 1));
+    const three = withAttempts(...seen, reviewed(3, 20), reviewed(0, 20), reviewed(1, 20, false));
+    expect(reviews(three, on(20))).toEqual({ ready: [], nextOn: new Date(2027, 0, 21) });
+  });
+  test("wait while a follow-up is due, and return once it is done", () => {
+    const seen = [right(0, 1), attempt(items[1]!, 12, false)];
+    expect(ready(withAttempts(...seen), 12)).toEqual(names(0));
+    expect(ready(withAttempts(...seen), 13)).toEqual([]);
+    expect(ready(withAttempts(...seen, reviewed(1, 13)), 13)).toEqual(names(0));
+  });
+  test("a missed review becomes a follow-up, and a correct one goes to the back of the line", () => {
+    const missed = withAttempts(right(0, 1), right(1, 2), reviewed(0, 10, false));
+    expect(mistakes(missed).map((m) => [m.snippet, m.dueOn])).toEqual([[first.snippet, new Date(2027, 0, 11)]]);
+    expect(ready(withAttempts(right(0, 1), right(1, 2), reviewed(0, 10)), 20)).toEqual(names(1, 0));
+  });
+  test("are told apart from follow-ups", () => {
+    const progress = withAttempts(right(0, 1), reviewed(0, 10, false), reviewed(0, 11), reviewed(0, 20));
+    expect([...reviewIds(progress)]).toEqual([10, 20].map((d) => `${followUp.id}-main-${d}`));
   });
 });
 

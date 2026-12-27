@@ -10,7 +10,8 @@ import {
 import { type AiState, AskBox, Badge, Feedback, Thinking } from "./FeedbackView";
 import { type Answer, emptyAnswer, isIncomplete, type Verdict } from "./marking";
 import {
-  type Attempt, currentRound, draftKey, finishedRound, isRated, itemOf, latest, mistakes, overall, type Progress, results, submit, unfinished,
+  type Attempt, currentRound, draftKey, finishedRound, isFollowUp, isRated, itemOf, latest, mistakes, overall, type Progress, results, REVIEW_AFTER_DAYS, reviewIds,
+  reviews, submit, unfinished, wouldBeReview,
 } from "./progress";
 import { feedbackPad, forgetFeedbackNotes, hasInk, moveNotes, questionPad, readNotes } from "./scratch";
 import { ScratchPad } from "./ScratchPad";
@@ -116,6 +117,8 @@ function Home({ progress }: ScreenProps) {
   const round = currentRound(progress, levelOf(progress))!;
   const missed = mistakes(progress);
   const due = missed.filter((m) => m.dueOn <= now).length;
+  const review = reviews(progress, now);
+  const nextOn = [missed[0]?.dueOn, review.nextOn].filter((d) => d !== undefined).sort((a, b) => a.getTime() - b.getTime())[0];
   const answered = results(progress);
   return (
     <main className="home">
@@ -124,7 +127,9 @@ function Home({ progress }: ScreenProps) {
         <nav aria-label="Main">
           <a href="#/follow-ups">
             <strong>Follow-ups</strong>
-            {due > 0 ? <span className="ready">{due} ready</span> : <span>{missed.length > 0 ? `Next one ${day.format(missed[0]!.dueOn)}` : "None yet"}</span>}
+            {due > 0 ? <span className="ready">{due} ready</span>
+              : review.ready.length > 0 ? <span className="ready">{review.ready.length} to review</span>
+              : <span>{nextOn ? `Next one ${day.format(nextOn)}` : "None yet"}</span>}
           </a>
           <a href="#/practice" className="main-choice">
             <strong>Practice</strong>
@@ -183,7 +188,10 @@ function PracticeStart({ progress, update }: ScreenProps) {
 }
 
 const LABELS = { question: "", deeper: ", go deeper", followUp: ", follow-up", archived: "" };
-const eyebrow = (item: Item) => `${TYPES[item.type]}, level ${item.level}${item.part === "followUp" ? LABELS.followUp : LABELS[item.kind]}`;
+const eyebrow = (item: Item, review = false) => `${TYPES[item.type]}, level ${item.level}${review ? ", review" : item.part === "followUp" ? LABELS.followUp : LABELS[item.kind]}`;
+
+/** Follow-up questions are titled after the trap the learner fell into, which doesn't fit a review. */
+const titleOf = (item: Item, review: boolean) => (review && item.kind === "followUp" ? "Same idea, different code" : item.title);
 
 const Prompt = ({ question, number, id }: { question: Question; number: number | undefined; id?: string }) => (
   <>
@@ -204,6 +212,7 @@ function Practice({ progress, update, item }: ScreenProps & { item: Item }) {
   // Another device may answer this question while it is open here.
   const [known] = useState(() => latest(progress, item)?.id);
   const [sent, setSent] = useState(false);
+  const [review] = useState(() => wouldBeReview(progress, item));
   const newest = latest(progress, item);
   const elsewhere = !sent && newest && newest.id !== known ? newest : undefined;
   const send = () => {
@@ -223,7 +232,7 @@ function Practice({ progress, update, item }: ScreenProps & { item: Item }) {
   };
   const think = (id: string, text: string) => update((p) => ({ ...p, thoughts: { ...p.thoughts, [key]: { ...p.thoughts?.[key], [id]: text } } }));
   return (
-    <Page title={item.title} eyebrow={eyebrow(item)} wide>
+    <Page title={titleOf(item, review)} eyebrow={eyebrow(item, review)} wide>
       <Split item={item} pad={questionPad(key)} note={seenBefore ? "You've seen similar code before. Something is different this time." : undefined}>
         {elsewhere && <p className="tip" role="status">You've already answered this question on another device. <a href={`#/review/${elsewhere.id}`}>See that answer</a> or <a href="#/practice">go to the next question</a>.</p>}
         <form onSubmit={(e) => { e.preventDefault(); if (blank && !asking) setAsking(true); else send(); }}>
@@ -288,15 +297,16 @@ function Review({ progress, update, attempt, item }: ScreenProps & { attempt: At
   };
   const list = mistakes(progress);
   const mistake = item.kind === "deeper" ? undefined : list.find((m) => m.snippet === item.snippet);
-  const isFollowUp = item.kind === "followUp" || item.part === "followUp";
+  const isReview = reviewIds(progress).has(attempt.id);
   const deeper = item.kind === "question" ? findItem(item.id, "deeper") : undefined;
   const question = item.kind === "deeper" ? findItem(item.id, "main")! : item;
   const finished = newest ? finishedRound(progress, question) : undefined;
   const nextDue = list.find((m) => m.dueOn <= now);
+  const nextReview = reviews(progress, now).ready[0];
   const next = currentRound(progress, item.level)?.next;
   const left = item.questions.filter((q) => !attempt.ratings[q.id]).length;
   return (
-    <Page title={item.title} eyebrow={eyebrow(item)} wide>
+    <Page title={titleOf(item, isReview)} eyebrow={eyebrow(item, isReview)} wide>
       <Split item={item} pad={hadNotes ? feedbackPad(attempt.id) : undefined}>
         <ol className="questions">{item.questions.map((q, i) => (
           <li key={q.id}>
@@ -313,10 +323,12 @@ function Review({ progress, update, attempt, item }: ScreenProps & { attempt: At
           {!rated ? <p>Rate {left === 1 ? "your answer" : `${left} written answers`} to finish.</p> : (
             <>
               {newest && (mistake && overall(attempt) !== "correct"
-                ? <p>A follow-up with different code will be ready {mistake.dueOn <= now ? "now" : day.format(mistake.dueOn)}.</p>
-                : isFollowUp && <p>That clears it from your follow-ups.</p>)}
+                ? <p>{isFollowUp(item) ? "This will come back as a follow-up" : "A follow-up with different code will be ready"} {mistake.dueOn <= now ? "now" : day.format(mistake.dueOn)}.</p>
+                : isReview ? <p>You still have it. It goes to the back of the line for review.</p>
+                : isFollowUp(item) && <p>That clears it from your follow-ups.</p>)}
               {finished ? <button type="button" className="primary" onClick={() => go(`/round/${item.level}/${finished}`)}>See how the round went</button>
-                : isFollowUp && nextDue ? <button type="button" className="primary" onClick={() => go(doPath(nextDue.followUp))}>Next follow-up</button>
+                : isFollowUp(item) && nextDue ? <button type="button" className="primary" onClick={() => go(doPath(nextDue.followUp))}>Next follow-up</button>
+                : isFollowUp(item) && nextReview ? <button type="button" className="primary" onClick={() => go(doPath(nextReview.followUp))}>Next review</button>
                 : next ? <button type="button" className="primary" onClick={() => go(doPath(next))}>Next question</button>
                 : <button type="button" className="primary" onClick={() => go("/practice")}>Back to Practice</button>}
               {deeper && !latest(progress, deeper) && <button type="button" onClick={() => go(doPath(deeper))}>Go deeper with this code</button>}
@@ -478,9 +490,21 @@ function RoundSummary({ progress, update, level, number }: ScreenProps & { level
 function FollowUps({ progress }: ScreenProps) {
   const now = useNow();
   const list = mistakes(progress);
+  const { ready, nextOn } = reviews(progress, now);
   return (
     <Page title="Follow-ups" retro>
-      {list.length === 0 ? <p>Nothing here. When you miss a question, a follow-up on different code appears here for the next day.</p> : (
+      {ready.length > 0 && (
+        <><p>No follow-ups are due, so here is different code for something you got right a while ago.</p>
+        <ul className="list">{ready.map(({ snippet, followUp }) => (
+          <li key={snippet}>
+            <div><strong>{findSnippet(snippet)!.title}</strong><span>Review, level {followUp.level}</span></div>
+            <button type="button" onClick={() => go(doPath(followUp))}>Try review</button>
+          </li>
+        ))}</ul></>
+      )}
+      {list.length === 0 ? ready.length === 0 && (
+        <p>Nothing here today. When you miss a question, a follow-up on different code appears here the next day. When you get one right, it comes back for review after {REVIEW_AFTER_DAYS} days.</p>
+      ) : (
         <><p>Different code, same trap as something you missed.</p>
         <ul className="list">{list.map(({ snippet, followUp, dueOn }) => (
           <li key={snippet}>
@@ -489,6 +513,7 @@ function FollowUps({ progress }: ScreenProps) {
           </li>
         ))}</ul></>
       )}
+      {nextOn && !list.some((m) => m.dueOn <= now) && <p className="state">Next review {day.format(nextOn)}</p>}
     </Page>
   );
 }
@@ -506,7 +531,7 @@ function Stats({ progress }: ScreenProps) {
               <div aria-hidden="true"><div style={{ width: `${(t.right / t.total) * 100}%` }} /></div>
             </li>
           ))}</ul>
-          <p className="state">Each practice question counts once. Follow-ups and “Go deeper” questions aren't counted.</p>
+          <p className="state">Each practice question counts once. Follow-ups, reviews and “Go deeper” questions aren't counted.</p>
         </>
       )}
       <nav aria-label="More">
@@ -518,6 +543,7 @@ function Stats({ progress }: ScreenProps) {
 }
 
 function Past({ progress }: ScreenProps) {
+  const reviewed = reviewIds(progress);
   return (
     <Page title="Past answers">
       {progress.attempts.length === 0 ? <p>Your answers are kept here with their feedback.</p> : (
@@ -525,7 +551,7 @@ function Past({ progress }: ScreenProps) {
           const item = itemOf(a);
           return item && (
             <li key={a.id}>
-              <div><a href={`#/review/${a.id}`}>{item.title}</a><span>{eyebrow(item)}, {day.format(new Date(a.submittedAt))}</span></div>
+              <div><a href={`#/review/${a.id}`}>{titleOf(item, reviewed.has(a.id))}</a><span>{eyebrow(item, reviewed.has(a.id))}, {day.format(new Date(a.submittedAt))}</span></div>
               {isRated(a, item) ? <Badge verdict={overall(a)} /> : <span className="state">Needs rating</span>}
             </li>
           );
