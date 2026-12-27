@@ -66,7 +66,7 @@ test("an unclear question returns to its round once it is reworded, for a new an
   const again = rate({ ...before, attempts: [...before.attempts, answer(first, 6)] }, first, "good", 6);
   expect(isBackReworded(again, first)).toBe(false);
   expect(opinionOf(again, first)).toMatchObject({ choice: "good" });
-  expect(currentRound(again, 2)!.number).toBe(2);
+  expect(currentRound(again, 2)!.number).toBe(4);
 });
 
 test("a question rated unclear after the rewording stays away until the next one", () => {

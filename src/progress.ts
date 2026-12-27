@@ -218,11 +218,21 @@ export function roundAnswer(progress: Progress, item: Item) {
 
 export interface Round { number: number; items: Item[]; next: Item | undefined }
 
-/** The round in progress, or the last one when every question at the level is done. */
+/** True when no question about any of the round's snippets has been answered yet. */
+export function isAllNew(progress: Progress, round: Item[]) {
+  const seen = new Set(progress.attempts.map((a) => itemOf(a)?.snippet));
+  return round.every((item) => !seen.has(item.snippet));
+}
+
+/**
+ * The round in progress, or the last one when every question at the level is done. A round that was started is finished
+ * first. Then come rounds on new code, before older code returns with other questions, so rounds aren't always in number order.
+ */
 export function currentRound(progress: Progress, level: number): Round | undefined {
   const all = rounds(level);
-  const open = all.findIndex((round) => round.some((item) => isOpen(progress, item)));
-  const index = open === -1 ? all.length - 1 : open;
+  const open = all.filter((round) => round.some((item) => isOpen(progress, item)));
+  const round = open.find((r) => r.some((item) => roundAnswer(progress, item))) ?? open.find((r) => isAllNew(progress, r)) ?? open[0];
+  const index = round ? all.indexOf(round) : all.length - 1;
   const items = all[index];
   return items && { number: index + 1, items, next: items.find((item) => isOpen(progress, item)) };
 }

@@ -1,6 +1,6 @@
 # Code Reading Gym
 
-An offline web app for practicing reading Java, for AP Computer Science A and beyond. You read a short piece of code, answer one question about it, and get feedback aimed at likely misreadings. The same code comes back in later rounds with a different question, sometimes with a small change. Anything you miss comes back on a later day with different code. On days without a follow-up, up to three things from at least a week ago come back for review, and a button brings up the next one right away.
+An offline web app for practicing reading Java, for AP Computer Science A and beyond. You read a short piece of code, answer one question about it, and get feedback aimed at likely misreadings. Once you have seen all the code, it comes back in later rounds with a different question, sometimes with a small change. Anything you miss comes back on a later day with different code. On days without a follow-up, up to three things from at least a week ago come back for review, and a button brings up the next one right away.
 
 Progress is kept on your device, and there are no accounts. With a passcode, it also syncs between your devices through a private server, and AI feedback sends what you write to an AI company. Without a passcode, nothing you type is sent anywhere. Scratch pad notes are never sent, and are deleted when you leave the feedback.
 
