@@ -11,7 +11,7 @@ export interface Handled {
 
 export const shortId = (flag: Flag) => flag.id.slice(0, 8);
 
-const isHandled = (flag: Flag, { ids, older }: Handled) => ids.includes(shortId(flag))
+export const isHandled = (flag: Flag, { ids, older }: Handled = handled) => ids.includes(shortId(flag))
   || older.some((o) => o.exerciseId === flag.exerciseId && o.part === flag.part && Date.parse(flag.at) <= Date.parse(o.until));
 
 /** Marks the flags as removed instead of only dropping them, so that sync removes them on every device. */
