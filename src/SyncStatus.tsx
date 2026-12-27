@@ -9,15 +9,15 @@ function when(iso: string) {
   return at.toDateString() === new Date().toDateString() ? `at ${time.format(at)}` : `on ${dateAndTime.format(at)}`;
 }
 
-/** A short form for the top of every screen. The home screen has the full form, which adds the time or offers to turn sync on. */
-export function SyncMark({ full }: { full?: boolean }) {
+/** The line at the bottom of the home screen. It offers to turn sync on when it is off. */
+export function SyncMark() {
   const { state, at } = useSyncStatus();
-  if (!SERVER || (state === "off" && !full)) return null;
-  const text = { off: "Turn on sync", done: full && at ? `Synced ${when(at)}` : "Synced", working: "Syncing…", problem: "Not synced" }[state];
+  if (!SERVER) return null;
+  const text = { off: "Turn on sync", done: at ? `Synced ${when(at)}` : "Synced", working: "Syncing…", problem: "Not synced" }[state];
   return <a className={`sync-mark ${state}`} href="#/ai">{text}</a>;
 }
 
-/** The icon for the top of a question. */
+/** The icon for the top of every other screen. */
 export function SyncIcon() {
   const { state } = useSyncStatus();
   if (!SERVER || state === "off") return null;

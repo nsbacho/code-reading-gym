@@ -97,26 +97,30 @@ export function App() {
   );
 }
 
-/** The three pages that the home screen opens have their titles in its retro font. */
-function Page({ title, eyebrow, children, retro }: { title: string; eyebrow?: string; children: ReactNode; retro?: boolean }) {
+const HomeButton = () => <a className="icon-button" href="#/" aria-label="Home" data-name="Home"><Icon name="home" /></a>;
+
+function Page({ title, eyebrow, children }: { title: string; eyebrow?: string; children: ReactNode }) {
   useEffect(() => { document.title = `${title} · Code Reading Gym`; }, [title]);
   return (
     <main>
-      <div className="top"><a className="home-link" href="#/">Home</a><SyncMark /></div>
-      <header>{eyebrow && <p className="eyebrow">{eyebrow}</p>}<h1 className={retro ? "retro" : undefined}>{title}</h1></header>
+      <header>
+        <HomeButton />
+        <div>{eyebrow && <p className="eyebrow">{eyebrow}</p>}<h1>{title}</h1></div>
+        <SyncIcon />
+      </header>
       {children}
     </main>
   );
 }
 
-/** A question or its feedback. It has its own look, and icons in place of most words. */
+/** A question or its feedback. It is wider than the other pages, with icons in place of most words. */
 function QuestionPage({ title, eyebrow, update, item, children }: { title: string; eyebrow: string; update: Update; item: Item; children: ReactNode }) {
   useEffect(() => { document.title = `${title} · Code Reading Gym`; }, [title]);
   const [flagging, setFlagging] = useState<"no" | "open" | "saved">("no");
   return (
-    <main className="sleek">
+    <main className="wide">
       <header>
-        <a className="icon-button" href="#/" aria-label="Home" data-name="Home"><Icon name="home" /></a>
+        <HomeButton />
         <div><p className="eyebrow unseen">{eyebrow}</p><h1>{title}</h1></div>
         <SyncIcon />
         <IconButton icon="flag" label="Flag a problem" aria-pressed={flagging === "open"} onClick={() => setFlagging(flagging === "open" ? "no" : "open")} />
@@ -144,7 +148,7 @@ function Home({ progress }: ScreenProps) {
   const answered = results(progress);
   return (
     <main className="home">
-      <h1 className="retro"><span>Code</span> <span>Reading</span> <span>Gym</span></h1>
+      <h1>Code Reading Gym</h1>
       <div className="middle">
         <nav aria-label="Main">
           <a href="#/follow-ups">
@@ -166,7 +170,7 @@ function Home({ progress }: ScreenProps) {
           <p className="tip"><strong>Add this to your Home Screen before you start.</strong> Tap Share, then Add to Home Screen. Safari can delete progress after a week without a visit, and the Home Screen app keeps its own progress unless both are syncing.</p>
         )}
       </div>
-      <SyncMark full />
+      <SyncMark />
     </main>
   );
 }
@@ -176,7 +180,7 @@ function PracticeStart({ progress, update }: ScreenProps) {
   const round = currentRound(progress, level)!;
   const open = unfinished(progress);
   return (
-    <Page title="Practice" retro>
+    <Page title="Practice">
       {open && (
         <section className="card due">
           <h2>Finish rating your last answer</h2>
@@ -549,7 +553,7 @@ function FollowUps({ progress }: ScreenProps) {
   const list = mistakes(progress);
   const { ready, next, nextOn } = reviews(progress, now);
   return (
-    <Page title="Follow-ups" retro>
+    <Page title="Follow-ups">
       {ready.length > 0 && (
         <><p>No follow-ups are due, so here is something from a while ago to review.</p>
         <ul className="list">{ready.map((review) => (
@@ -583,7 +587,7 @@ function FollowUps({ progress }: ScreenProps) {
 function Stats({ progress }: ScreenProps) {
   const { right, total, types } = results(progress);
   return (
-    <Page title="Stats" retro>
+    <Page title="Stats">
       {total === 0 ? <p>Your results appear here after your first answer.</p> : (
         <>
           <p className="score"><strong>{right} of {total}</strong> correct so far</p>

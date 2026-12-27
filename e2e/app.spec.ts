@@ -277,7 +277,8 @@ test("the app opens with no connection", async ({ page, context }) => {
   });
   await context.setOffline(true);
   await page.reload();
-  await expect.poll(() => page.evaluate(() => document.fonts.check('16px "Press Start 2P"'))).toBe(true);
+  // Every alphabet's file includes the space, which is what check() tests by default, so name some letters.
+  await expect.poll(() => page.evaluate(() => document.fonts.check('16px "Inter Variable"', "Practice"))).toBe(true);
   await page.getByRole("link", { name: "Practice" }).click();
   await page.getByRole("button", { name: "Start the round" }).click();
   await expect(page.getByRole("heading", { level: 1, name: snippets[0].title })).toBeVisible();
