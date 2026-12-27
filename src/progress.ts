@@ -1,4 +1,4 @@
-import { type ExerciseType, findItem, followUpOf, type Item, type PartName, rounds, TYPES } from "./content";
+import { type ExerciseType, findItem, followUpOf, type Item, ITEMS, type PartName, rounds, TYPES } from "./content";
 import type { AiReply, Exchange } from "./feedback";
 import { type Answer, mark, type Verdict } from "./marking";
 
@@ -87,22 +87,30 @@ interface Standing {
   known: boolean;
   /** When it was last missed, unless its follow-up has been answered correctly since. */
   missedAt?: string;
+  /** The items about the snippet that have been answered, by draftKey. */
+  answered: Map<string, { lastAt: string; reviewed: boolean }>;
 }
 
+/** Answering an item is a review when its snippet has no open mistake, and the item is a follow-up or was answered before. */
+const countsAsReview = (standing: Standing | undefined, item: Item) =>
+  standing !== undefined && standing.known && !standing.missedAt && (isFollowUp(item) || standing.answered.has(draftKey(item)));
+
 /**
- * Goes through the answers in order to see where each snippet stands. A follow-up question answered while its snippet
- * had no open mistake was a review. "Go deeper" questions are extra, so they don't count.
+ * Goes through the answers in order to see where each snippet stands. "Go deeper" questions are extra, so they only
+ * count as a miss when they come back as a review.
  */
 function standings(progress: Progress) {
   const snippets = new Map<string, Standing>();
   const reviews: Attempt[] = [];
   for (const attempt of progress.attempts) {
     const item = itemOf(attempt);
-    if (!item || item.kind === "deeper") continue;
-    const before = snippets.get(item.snippet);
-    if (isFollowUp(item) && before?.known && !before.missedAt) reviews.push(attempt);
-    const now: Standing = { known: false, ...before, lastAt: attempt.submittedAt };
-    if (isRated(attempt, item)) {
+    if (!item) continue;
+    const now: Standing = snippets.get(item.snippet) ?? { lastAt: "", known: false, answered: new Map() };
+    const review = countsAsReview(now, item);
+    if (review) reviews.push(attempt);
+    now.lastAt = attempt.submittedAt;
+    now.answered.set(draftKey(item), { lastAt: attempt.submittedAt, reviewed: review || (now.answered.get(draftKey(item))?.reviewed ?? false) });
+    if (isRated(attempt, item) && (item.kind !== "deeper" || review)) {
       now.known = true;
       if (overall(attempt) !== "correct") now.missedAt = attempt.submittedAt;
       else if (isFollowUp(item)) delete now.missedAt;
@@ -122,35 +130,50 @@ export function mistakes(progress: Progress): Mistake[] {
     .sort((a, b) => a.dueOn.getTime() - b.dueOn.getTime());
 }
 
-export interface Review { snippet: string; followUp: Item; dueOn: Date }
+export interface Review { snippet: string; item: Item; dueOn: Date }
 
 /**
- * Snippets without an open mistake come back for review with their follow-up question, the longest unseen first.
- * `ready` is empty while a follow-up is due. `nextOn` is the day of the next review when none is ready.
+ * The question to review next about a snippet: its follow-up if that is still new, then whatever hasn't been reviewed
+ * yet, then the one reviewed longest ago. Archived questions don't come back, because newer ones replaced them.
  */
-export function reviews(progress: Progress, now: Date): { ready: Review[]; nextOn?: Date } {
+function nextForm(snippet: string, { answered }: Standing): { item: Item; again: boolean } {
+  const followUp = followUpOf(snippet);
+  if (!answered.has(draftKey(followUp))) return { item: followUp, again: false };
+  const forms = ITEMS.filter((item) => item.snippet === snippet && item.kind !== "archived" && answered.has(draftKey(item)))
+    .map((item) => ({ item, again: answered.get(draftKey(item))!.reviewed, lastAt: answered.get(draftKey(item))!.lastAt }));
+  const { item, again } = forms.sort((a, b) => Number(a.again) - Number(b.again) || Date.parse(a.lastAt) - Date.parse(b.lastAt))[0]!;
+  return { item, again };
+}
+
+/**
+ * Snippets without an open mistake come back for review, one question about each at a time, the longest unseen first.
+ * Questions that have been reviewed before wait until every other one has been, and then all of them come around again.
+ * `ready` keeps to the wait and the daily limit, and is empty while a follow-up is due. `next` ignores all three.
+ * `nextOn` is the day of the next review when none is ready.
+ */
+export function reviews(progress: Progress, now: Date): { ready: Review[]; next?: Review; nextOn?: Date } {
   const { snippets, reviews: done } = standings(progress);
   const today = daysAfter(now, 0);
-  const waiting = [...snippets]
+  const queue = [...snippets]
     .filter(([, s]) => s.known && !s.missedAt)
-    .sort(([, a], [, b]) => new Date(a.lastAt).getTime() - new Date(b.lastAt).getTime())
-    .map(([snippet, { lastAt }]) => ({ snippet, followUp: followUpOf(snippet), dueOn: daysAfter(lastAt, REVIEW_AFTER_DAYS) }));
+    .map(([snippet, s]) => ({ ...nextForm(snippet, s), snippet, lastAt: Date.parse(s.lastAt), dueOn: daysAfter(s.lastAt, REVIEW_AFTER_DAYS) }))
+    .sort((a, b) => Number(a.again) - Number(b.again) || a.lastAt - b.lastAt)
+    .map(({ snippet, item, dueOn }): Review => ({ snippet, item, dueOn }));
+  const next = queue[0];
+  if (!next) return { ready: [] };
   const left = REVIEWS_PER_DAY - done.filter((a) => daysAfter(a.submittedAt, 0).getTime() === today.getTime()).length;
   const blocked = left <= 0 || mistakes(progress).some((m) => m.dueOn <= now);
-  const ready = blocked ? [] : waiting.filter((r) => r.dueOn <= now).slice(0, left);
-  if (ready.length > 0 || !waiting[0]) return { ready };
-  const { dueOn } = waiting[0];
-  return { ready, nextOn: dueOn <= now ? daysAfter(now, 1) : dueOn };
+  const ready = blocked ? [] : queue.filter((r) => r.dueOn <= now).slice(0, left);
+  if (ready.length > 0) return { ready, next };
+  const dueOn = new Date(Math.min(...queue.map((r) => r.dueOn.getTime())));
+  return { ready, next, nextOn: dueOn <= now ? daysAfter(now, 1) : dueOn };
 }
 
 /** The ids of the answers that were given as reviews. */
 export const reviewIds = (progress: Progress) => new Set(standings(progress).reviews.map((a) => a.id));
 
 /** True when answering this item now would be a review. */
-export function wouldBeReview(progress: Progress, item: Item): boolean {
-  const standing = standings(progress).snippets.get(item.snippet);
-  return isFollowUp(item) && standing !== undefined && standing.known && !standing.missedAt;
-}
+export const wouldBeReview = (progress: Progress, item: Item) => countsAsReview(standings(progress).snippets.get(item.snippet), item);
 
 /** An attempt that was submitted but still has written answers to rate. */
 export const unfinished = (progress: Progress) =>
@@ -161,6 +184,12 @@ export const unfinished = (progress: Progress) =>
 
 export const latest = (progress: Progress, item: Item) =>
   progress.attempts.findLast((a) => a.exerciseId === item.id && a.part === item.part);
+
+/** The latest answer to a round's question, leaving out reviews, so that a finished round keeps its result. */
+export function roundAnswer(progress: Progress, item: Item) {
+  const reviewed = reviewIds(progress);
+  return progress.attempts.findLast((a) => a.exerciseId === item.id && a.part === item.part && !reviewed.has(a.id));
+}
 
 export interface Round { number: number; items: Item[]; next: Item | undefined }
 
@@ -180,12 +209,13 @@ export function finishedRound(progress: Progress, item: Item): number | undefine
   return done ? index + 1 : undefined;
 }
 
-/** How many practice questions were fully correct, in all and by type. The latest answer to each question counts. */
+/** How many practice questions were fully correct, in all and by type. The latest answer to each question counts, except reviews. */
 export function results(progress: Progress) {
   const answers = new Map<string, { type: ExerciseType; correct: boolean }>();
+  const reviewed = reviewIds(progress);
   for (const attempt of progress.attempts) {
     const item = itemOf(attempt);
-    if (item?.kind === "question" && isRated(attempt, item)) answers.set(item.id, { type: item.type, correct: overall(attempt) === "correct" });
+    if (item?.kind === "question" && !reviewed.has(attempt.id) && isRated(attempt, item)) answers.set(item.id, { type: item.type, correct: overall(attempt) === "correct" });
   }
   const count = (list: { correct: boolean }[]) => ({ right: list.filter((a) => a.correct).length, total: list.length });
   const all = [...answers.values()];

@@ -2,7 +2,7 @@ import { describe, expect, test } from "vitest";
 import { chatText } from "./chat";
 import { findItem, followUpOf, type Item, ITEMS, type Question, rounds, SNIPPETS } from "./content";
 import { type Answer, caseIsRight, emptyAnswer, isIncomplete, mark, sameValue } from "./marking";
-import { type Attempt, currentRound, emptyProgress, finishedRound, isRated, latest, mistakes, overall, type Progress, reviewIds, reviews, submit, unfinished } from "./progress";
+import { type Attempt, currentRound, emptyProgress, finishedRound, isRated, latest, mistakes, overall, type Progress, results, reviewIds, reviews, roundAnswer, submit, unfinished } from "./progress";
 
 const perfect = (q: Question): Answer => {
   const key = q.answer;
@@ -131,8 +131,9 @@ describe("reviews", () => {
 
   test("start seven days after the last answer about the snippet, with its follow-up question", () => {
     const progress = withAttempts(right(0, 4));
-    expect(reviews(progress, on(10))).toEqual({ ready: [], nextOn: new Date(2027, 0, 11) });
-    expect(reviews(progress, on(11))).toEqual({ ready: [{ snippet: first.snippet, followUp, dueOn: new Date(2027, 0, 11) }] });
+    const next = { snippet: first.snippet, item: followUp, dueOn: new Date(2027, 0, 11) };
+    expect(reviews(progress, on(10))).toEqual({ ready: [], next, nextOn: new Date(2027, 0, 11) });
+    expect(reviews(progress, on(11))).toEqual({ ready: [next], next });
     const laterQuestion = attempt(rounds(2)[1]!.find((i) => i.snippet === first.snippet)!, 9, true);
     expect(ready(withAttempts(right(0, 4), laterQuestion), 11)).toEqual([]);
     expect(reviews(emptyProgress(), on(4))).toEqual({ ready: [] });
@@ -142,7 +143,7 @@ describe("reviews", () => {
     expect(ready(withAttempts(...seen), 20)).toEqual(names(3, 0, 1));
     expect(ready(withAttempts(...seen, reviewed(3, 20)), 20)).toEqual(names(0, 1));
     const three = withAttempts(...seen, reviewed(3, 20), reviewed(0, 20), reviewed(1, 20, false));
-    expect(reviews(three, on(20))).toEqual({ ready: [], nextOn: new Date(2027, 0, 21) });
+    expect(reviews(three, on(20))).toMatchObject({ ready: [], nextOn: new Date(2027, 0, 21) });
   });
   test("wait while a follow-up is due, and return once it is done", () => {
     const seen = [right(0, 1), attempt(items[1]!, 12, false)];
@@ -154,6 +155,32 @@ describe("reviews", () => {
     const missed = withAttempts(right(0, 1), right(1, 2), reviewed(0, 10, false));
     expect(mistakes(missed).map((m) => [m.snippet, m.dueOn])).toEqual([[first.snippet, new Date(2027, 0, 11)]]);
     expect(ready(withAttempts(right(0, 1), right(1, 2), reviewed(0, 10)), 20)).toEqual(names(1, 0));
+  });
+  test("can be brought up early, and start over once every answered question has been reviewed", () => {
+    const deeper = findItem(first.id, "deeper")!;
+    let progress = withAttempts(right(0, 1), attempt(deeper, 1, true), right(1, 2), attempt(items[2]!, 3, false));
+    const seen: string[] = [];
+    for (let i = 0; i < 7; i++) {
+      const { ready: none, next } = reviews(progress, on(4));
+      expect(none).toEqual([]);
+      seen.push(`${next!.item.id}/${next!.item.part}`);
+      const at = new Date(2027, 0, 4, 9, i).toISOString();
+      progress = withAttempts(...progress.attempts, { ...attempt(next!.item, 4, true), id: `review-${i}`, submittedAt: at });
+    }
+    const [a, b] = [items[0]!, items[1]!].map((i) => ({ main: `${i.id}/main`, followUp: `${i.snippet}.follow-up/main` }));
+    const all = [a!.followUp, b!.followUp, a!.main, b!.main, `${first.id}/deeper`];
+    expect(seen).toEqual([...all, b!.followUp, a!.followUp]);
+    expect(reviewIds(progress).size).toBe(7);
+  });
+  test("of any question count when missed, but don't change the stats or the round", () => {
+    const deeper = findItem(first.id, "deeper")!;
+    const before = withAttempts(right(0, 1), attempt(deeper, 1, false), reviewed(0, 10));
+    expect(mistakes(before)).toEqual([]);
+    expect(mistakes(withAttempts(...before.attempts, attempt(deeper, 20, false)))[0]!.dueOn).toEqual(new Date(2027, 0, 21));
+    const missedAgain = withAttempts(...before.attempts, attempt(first, 20, false));
+    expect(mistakes(missedAgain)).toHaveLength(1);
+    expect(results(missedAgain)).toMatchObject({ right: 1, total: 1 });
+    expect(roundAnswer(missedAgain, first)).toBe(before.attempts[0]);
   });
   test("are told apart from follow-ups", () => {
     const progress = withAttempts(right(0, 1), reviewed(0, 10, false), reviewed(0, 11), reviewed(0, 20));

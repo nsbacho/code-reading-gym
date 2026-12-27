@@ -11,7 +11,7 @@ import { type AiState, AskBox, Badge, Feedback, Thinking } from "./FeedbackView"
 import { type Answer, emptyAnswer, isIncomplete, type Verdict } from "./marking";
 import {
   type Attempt, currentRound, draftKey, finishedRound, isFollowUp, isRated, itemOf, latest, mistakes, overall, type Progress, results, REVIEW_AFTER_DAYS, reviewIds,
-  reviews, submit, unfinished, wouldBeReview,
+  type Review as DueReview, reviews, roundAnswer, submit, unfinished, wouldBeReview,
 } from "./progress";
 import { feedbackPad, forgetFeedbackNotes, hasInk, moveNotes, questionPad, readNotes } from "./scratch";
 import { ScratchPad } from "./ScratchPad";
@@ -170,7 +170,7 @@ function PracticeStart({ progress, update }: ScreenProps) {
         )}
         <h2>Level {level}, round {round.number}</h2>
         <ol className="round">{round.items.map((e) => {
-          const done = latest(progress, e);
+          const done = roundAnswer(progress, e);
           return (
             <li key={e.id} className={e === round.next ? "next" : undefined}>
               <span>{TYPES[e.type]}</span>
@@ -207,12 +207,12 @@ function Practice({ progress, update, item }: ScreenProps & { item: Item }) {
   const thoughts = progress.thoughts?.[key] ?? {};
   const [asking, setAsking] = useState(false);
   const answers = Object.fromEntries(item.questions.map((q) => [q.id, draft[q.id] ?? emptyAnswer(q.answer)]));
+  const [review] = useState(() => wouldBeReview(progress, item));
   const blank = item.questions.some((q) => isIncomplete(answers[q.id]!));
-  const seenBefore = item.changed && item.kind === "question" && progress.attempts.some((a) => itemOf(a)?.snippet === item.snippet);
+  const seenBefore = !review && item.changed && item.kind === "question" && progress.attempts.some((a) => itemOf(a)?.snippet === item.snippet);
   // Another device may answer this question while it is open here.
   const [known] = useState(() => latest(progress, item)?.id);
   const [sent, setSent] = useState(false);
-  const [review] = useState(() => wouldBeReview(progress, item));
   const newest = latest(progress, item);
   const elsewhere = !sent && newest && newest.id !== known ? newest : undefined;
   const send = () => {
@@ -295,14 +295,14 @@ function Review({ progress, update, attempt, item }: ScreenProps & { attempt: At
       attempts: p.attempts.map((a) => (a.id === attempt.id ? { ...a, asked: { ...a.asked, [q.id]: [...(a.asked?.[q.id] ?? []), { ask, reply }] } } : a)),
     }));
   };
-  const list = mistakes(progress);
-  const mistake = item.kind === "deeper" ? undefined : list.find((m) => m.snippet === item.snippet);
   const isReview = reviewIds(progress).has(attempt.id);
-  const deeper = item.kind === "question" ? findItem(item.id, "deeper") : undefined;
+  const list = mistakes(progress);
+  const mistake = item.kind === "deeper" && !isReview ? undefined : list.find((m) => m.snippet === item.snippet);
+  const deeper = item.kind === "question" && !isReview ? findItem(item.id, "deeper") : undefined;
   const question = item.kind === "deeper" ? findItem(item.id, "main")! : item;
-  const finished = newest ? finishedRound(progress, question) : undefined;
+  const finished = newest && !isReview ? finishedRound(progress, question) : undefined;
   const nextDue = list.find((m) => m.dueOn <= now);
-  const nextReview = reviews(progress, now).ready[0];
+  const { ready: [nextReview], next: anyReview } = reviews(progress, now);
   const next = currentRound(progress, item.level)?.next;
   const left = item.questions.filter((q) => !attempt.ratings[q.id]).length;
   return (
@@ -327,10 +327,11 @@ function Review({ progress, update, attempt, item }: ScreenProps & { attempt: At
                 : isReview ? <p>You still have it. It goes to the back of the line for review.</p>
                 : isFollowUp(item) && <p>That clears it from your follow-ups.</p>)}
               {finished ? <button type="button" className="primary" onClick={() => go(`/round/${item.level}/${finished}`)}>See how the round went</button>
-                : isFollowUp(item) && nextDue ? <button type="button" className="primary" onClick={() => go(doPath(nextDue.followUp))}>Next follow-up</button>
-                : isFollowUp(item) && nextReview ? <button type="button" className="primary" onClick={() => go(doPath(nextReview.followUp))}>Next review</button>
+                : (isReview || isFollowUp(item)) && nextDue ? <button type="button" className="primary" onClick={() => go(doPath(nextDue.followUp))}>Next follow-up</button>
+                : (isReview || isFollowUp(item)) && nextReview ? <button type="button" className="primary" onClick={() => go(doPath(nextReview.item))}>Next review</button>
                 : next ? <button type="button" className="primary" onClick={() => go(doPath(next))}>Next question</button>
                 : <button type="button" className="primary" onClick={() => go("/practice")}>Back to Practice</button>}
+              {isReview && !nextReview && anyReview && <button type="button" onClick={() => go(doPath(anyReview.item))}>Review another now</button>}
               {deeper && !latest(progress, deeper) && <button type="button" onClick={() => go(doPath(deeper))}>Go deeper with this code</button>}
             </>
           )}
@@ -460,7 +461,7 @@ function FlagForm({ update, item }: { update: Update; item: Item }) {
 function RoundSummary({ progress, update, level, number }: ScreenProps & { level: number; number: number }) {
   const items = rounds(level)[number - 1];
   if (!items) return <Page title="Round not found"><p>Go back to the start to continue.</p></Page>;
-  const results = items.map((item) => ({ item, attempt: latest(progress, item) }));
+  const results = items.map((item) => ({ item, attempt: roundAnswer(progress, item) }));
   const right = results.filter((r) => r.attempt && isRated(r.attempt, r.item) && overall(r.attempt) === "correct").length;
   const ready = right * 4 >= items.length * 3;
   const following = rounds(level)[number];
@@ -487,18 +488,21 @@ function RoundSummary({ progress, update, level, number }: ScreenProps & { level
   );
 }
 
+const FORMS = { question: "practice question", deeper: "go deeper", followUp: "different code", archived: "" };
+const reviewLabel = ({ item }: DueReview) => `Review, level ${item.level}, ${FORMS[item.kind]}`;
+
 function FollowUps({ progress }: ScreenProps) {
   const now = useNow();
   const list = mistakes(progress);
-  const { ready, nextOn } = reviews(progress, now);
+  const { ready, next, nextOn } = reviews(progress, now);
   return (
     <Page title="Follow-ups" retro>
       {ready.length > 0 && (
-        <><p>No follow-ups are due, so here is different code for something you got right a while ago.</p>
-        <ul className="list">{ready.map(({ snippet, followUp }) => (
-          <li key={snippet}>
-            <div><strong>{findSnippet(snippet)!.title}</strong><span>Review, level {followUp.level}</span></div>
-            <button type="button" onClick={() => go(doPath(followUp))}>Try review</button>
+        <><p>No follow-ups are due, so here is something from a while ago to review.</p>
+        <ul className="list">{ready.map((review) => (
+          <li key={review.snippet}>
+            <div><strong>{findSnippet(review.snippet)!.title}</strong><span>{reviewLabel(review)}</span></div>
+            <button type="button" onClick={() => go(doPath(review.item))}>Try review</button>
           </li>
         ))}</ul></>
       )}
@@ -513,7 +517,12 @@ function FollowUps({ progress }: ScreenProps) {
           </li>
         ))}</ul></>
       )}
-      {nextOn && !list.some((m) => m.dueOn <= now) && <p className="state">Next review {day.format(nextOn)}</p>}
+      {ready.length === 0 && next && (
+        <section className="review-now">
+          {nextOn && !list.some((m) => m.dueOn <= now) && <p className="state">Next review {day.format(nextOn)}</p>}
+          <button type="button" onClick={() => go(doPath(next.item))}>Review one now</button>
+        </section>
+      )}
     </Page>
   );
 }
