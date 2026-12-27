@@ -1,10 +1,12 @@
 // A small private server that syncs progress between devices, and asks an AI about the learner's answers. It keeps the AI key out of the app.
 import { findItem, type Item, type Question } from "../../src/content";
 import { type Exchange, type FeedbackRequest, isAiReply, MAX_ANSWER, MAX_EARLIER } from "../../src/feedback";
+import { isHandled, shortId } from "../../src/flags";
 import type { Verdict } from "../../src/marking";
 import type { Item as SyncItem, SyncReply, SyncRequest } from "../../src/merge";
+import type { Flag } from "../../src/progress";
 import { AiProblem, askModel, type Settings } from "./gemini";
-import { findPerson, type PeopleSettings } from "./people";
+import { findPerson, type PeopleSettings, samePasscode } from "./people";
 import {
   ASK_FORM, ASK_INSTRUCTIONS, type ExplainQuestion, fillAskTemplate, fillReasoningTemplate, fillTemplate, INSTRUCTIONS, REASONING_INSTRUCTIONS, REPLY_FORM,
 } from "./prompt";
@@ -15,6 +17,8 @@ interface Limit { limit: (options: { key: string }) => Promise<{ success: boolea
 export interface Env extends Settings, PeopleSettings {
   /** The app's address. Browsers block other sites from reading replies. */
   APP_ORIGIN: string;
+  /** Optional. Whoever has it can read the owner's open flags, and nothing else. */
+  READ_KEY?: string;
   LIMIT: Limit;
   SYNC_LIMIT: Limit;
   /** One progress record per person. */
@@ -102,8 +106,21 @@ async function sync(request: Request, env: Env): Promise<Result> {
   return { status: 200, body: reply };
 }
 
+/** Lists the owner's open flags for whoever fixes the questions. The key for it opens nothing else, and a passcode doesn't work here. */
+async function openFlags(request: Request, env: Env): Promise<Result> {
+  if (!env.READ_KEY) return problem(503, "The server is missing its read key.");
+  if (!(await env.SYNC_LIMIT.limit({ key: "read" })).success) return problem(429, "Too many requests");
+  if (!(await samePasscode(readPasscode(request), env.READ_KEY))) return problem(401, "Wrong key");
+  const response = await env.RECORDS.get(env.RECORDS.idFromName("owner") as never).fetch("https://record/", { method: "GET" });
+  if (!response.ok) return problem(502, "The progress record couldn't be read");
+  const flags = await response.json() as Flag[];
+  // A fixed flag stays in the record until a device opens the app, so it is left out here.
+  return { status: 200, body: { flags: flags.filter((flag) => !isHandled(flag)).map((flag) => ({ ...flag, id: shortId(flag) })) } };
+}
+
 async function answer(request: Request, env: Env): Promise<Result> {
   const { pathname } = new URL(request.url);
+  if (pathname === "/flags") return request.method === "GET" ? openFlags(request, env) : problem(405, "Use GET");
   const task = TASKS[pathname];
   if (!task && pathname !== "/sync") return problem(404, "Not found");
   if (request.method !== "POST") return problem(405, "Use POST");

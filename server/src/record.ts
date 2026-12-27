@@ -1,5 +1,6 @@
 // One learner's progress record. Cloudflare keeps each record in a small database of its own, so records never mix.
 import { type Item, mergeItems, type SyncReply, type SyncRequest } from "../../src/merge";
+import type { Flag } from "../../src/progress";
 
 /** The part of Cloudflare's storage that a record uses. */
 export interface Storage {
@@ -36,7 +37,14 @@ export class ProgressRecord {
     });
   }
 
+  /** The flags that no device has removed, oldest first. Changes nothing. */
+  flags(): Flag[] {
+    const bodies = this.storage.sql.exec("SELECT body FROM items WHERE kind = 'flag'").toArray().map(({ body }) => JSON.parse(body as string) as Flag | { removed: true });
+    return bodies.filter((body): body is Flag => !("removed" in body)).sort((a, b) => Date.parse(a.at) - Date.parse(b.at));
+  }
+
   async fetch(request: Request): Promise<Response> {
+    if (request.method === "GET") return Response.json(this.flags());
     return Response.json(this.sync(await request.json() as SyncRequest));
   }
 }

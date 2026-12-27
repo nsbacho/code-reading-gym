@@ -206,3 +206,39 @@ describe("sync", () => {
     expect((await sync({})).status).toBe(429);
   });
 });
+
+describe("reading open flags", () => {
+  const flag = (id: string, at: string, exerciseId = "x") => ({ kind: "flag", id, body: { id, exerciseId, part: "main", note: `Note ${id}`, at } });
+  const read = (key: string, method = "GET") => send(undefined, key, { method }, "flags");
+  beforeEach(() => { env.READ_KEY = "read key"; });
+
+  test("lists the owner's open flags, oldest first, without removed or fixed ones", async () => {
+    env.PEOPLE = '[{"id":"sam","passcode":"other"}]';
+    await send({ since: 0, items: [flag("sams-flag", "2027-01-01T10:00:00Z")] }, "other", {}, "sync");
+    const items = [flag("bbbbbbbb-2", "2027-01-05T10:00:00Z"), flag("aaaaaaaa-1", "2027-01-04T10:00:00Z"), flag("cccccccc-3", "2027-01-06T10:00:00Z"), flag("dddddddd-4", "2026-12-25T10:00:00Z", "new-highs")];
+    await send({ since: 0, items }, undefined, {}, "sync");
+    await send({ since: 0, items: [{ kind: "flag", id: "cccccccc-3", body: { removed: true } }] }, undefined, {}, "sync");
+    const response = await read("read key");
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({ flags: [
+      { id: "aaaaaaaa", exerciseId: "x", part: "main", note: "Note aaaaaaaa-1", at: "2027-01-04T10:00:00Z" },
+      { id: "bbbbbbbb", exerciseId: "x", part: "main", note: "Note bbbbbbbb-2", at: "2027-01-05T10:00:00Z" },
+    ] });
+  });
+
+  test("the read key opens nothing else, and the passcode doesn't open the flags", async () => {
+    expect((await send({ since: 0, items: [] }, "read key", {}, "sync")).status).toBe(401);
+    expect((await send(asked, "read key")).status).toBe(401);
+    for (const key of ["open sesame é", "guess", ""]) expect((await read(key)).status).toBe(401);
+    expect((await read("read key", "POST")).status).toBe(405);
+    expect(model).not.toHaveBeenCalled();
+  });
+
+  test("stays closed without a read key, and slows down guessing", async () => {
+    env.READ_KEY = "";
+    expect((await read("")).status).toBe(503);
+    env.READ_KEY = "read key";
+    env.SYNC_LIMIT.limit = async () => ({ success: false });
+    expect((await read("read key")).status).toBe(429);
+  });
+});

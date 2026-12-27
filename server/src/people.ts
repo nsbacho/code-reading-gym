@@ -20,7 +20,7 @@ function others(text: string | undefined): Person[] {
   }
 }
 
-async function samePasscode(given: string, expected: string): Promise<boolean> {
+export async function samePasscode(given: string, expected: string): Promise<boolean> {
   const hash = async (text: string) => new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text)));
   const [a, b] = await Promise.all([hash(given), hash(expected)]);
   return a.reduce((difference, byte, i) => difference | (byte ^ b[i]!), 0) === 0;
