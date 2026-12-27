@@ -2,21 +2,24 @@ import { useState } from "react";
 import { Prose } from "./Code";
 import type { Question } from "./content";
 import { type AiReply, type Exchange, MAX_ANSWER } from "./feedback";
+import { Icon, IconButton, type IconName, Titled } from "./Icon";
 import { type Answer, caseIsRight, filledRows, mark, traceRowIsRight, type Verdict } from "./marking";
 import type { Rating } from "./progress";
 
 export const VERDICT_TEXT: Record<Verdict, string> = { correct: "Correct", partly: "Partly correct", missed: "Missed" };
 const CHOICES: [Verdict, string][] = [["correct", "Correct"], ["partly", "Partly"], ["missed", "Missed it"]];
 
+const VERDICT_ICON: Record<Verdict, IconName> = { correct: "check", partly: "partly", missed: "cross" };
+
 export const Badge = ({ verdict }: { verdict: Verdict }) => <span className={`badge ${verdict}`}>{VERDICT_TEXT[verdict]}</span>;
 
 function Trace({ columns, rows, marks }: { columns: string[]; rows: string[][]; marks?: string[][] }) {
   return (
     <table className="trace-shown">
-      <thead><tr>{columns.map((c) => <th key={c} scope="col"><code>{c}</code></th>)}{marks && <th scope="col">Matches</th>}</tr></thead>
+      <thead><tr>{columns.map((c) => <th key={c} scope="col"><code>{c}</code></th>)}{marks && <th scope="col"><span className="unseen">Matches</span></th>}</tr></thead>
       <tbody>{rows.map((row, i) => (
         <tr key={i}>{row.map((cell, j) => <td key={j}><code>{cell || " "}</code></td>)}
-          {marks && <td>{traceRowIsRight(marks[i], row) ? "yes" : "no"}</td>}</tr>
+          {marks && <td className={traceRowIsRight(marks[i], row) ? "correct" : "missed"}><Icon name={traceRowIsRight(marks[i], row) ? "check" : "cross"} /><span className="unseen">{traceRowIsRight(marks[i], row) ? "yes" : "no"}</span></td>}</tr>
       ))}</tbody>
     </table>
   );
@@ -37,58 +40,70 @@ function AiFeedback({ waiting, reply, problem, onAsk, aboutThinking }: AiState &
   if (reply) {
     const right = reply.verdict === "correct";
     // "What you got right" suggests that something else was wrong, so a correct answer doesn't get these titles.
-    const parts = right
-      ? [["", reply.right], ["Worth knowing", reply.fix], ["Example", reply.counterexample]] as const
-      : [["What you got right", reply.right], ["What to fix", reply.fix.trim() || NO_FIX], ["Try this example", reply.counterexample]] as const;
+    const parts = (right
+      ? [["check", "What the AI noticed", reply.right], ["bulb", "Worth knowing", reply.fix], ["code", "Example", reply.counterexample]]
+      : [["check", "What you got right", reply.right], ["pen", "What to fix", reply.fix.trim() || NO_FIX], ["code", "Try this example", reply.counterexample]]) as [IconName, string, string][];
+    const heading = aboutThinking ? THINKING_TEXT[reply.verdict] : right ? "The AI found nothing to fix." : "";
     return (
       <section className="ai">
-        <h3>{aboutThinking ? THINKING_TEXT[reply.verdict] : right ? "The AI found nothing to fix." : "AI feedback"}</h3>
-        {parts.map(([title, text]) => text.trim() && <div key={title}>{title && <h4>{title}</h4>}<p><Prose>{text}</Prose></p></div>)}
+        {heading ? <h3><span className="title-icon" data-name="AI feedback"><Icon name="ai" /></span>{heading}</h3> : <h3 className="unseen">AI feedback</h3>}
+        {parts.filter(([, , text]) => text.trim()).map(([icon, title, text], i) => (
+          <Titled key={title} icon={i === 0 && !heading ? "ai" : icon} title={title} tone={i === 0 && !heading ? "accent" : undefined}><p><Prose>{text}</Prose></p></Titled>
+        ))}
       </section>
     );
   }
   if (!onAsk && !problem) return null;
-  return <div className="ai-ask">{problem && <p className="note" role="status">{problem}{!aboutThinking && " You can rate it yourself below."}</p>}{onAsk && <button type="button" onClick={onAsk}>{problem ? "Try the AI again" : "Ask the AI"}</button>}</div>;
+  return <div className="ai-ask">{problem && <p className="note" role="status">{problem}{!aboutThinking && " You can rate it yourself below."}</p>}{onAsk && <IconButton icon={problem ? "again" : "ai"} label={problem ? "Try the AI again" : "Ask the AI"} className="filled" onClick={onAsk} />}</div>;
 }
 
 /** How the learner got an answer that the app marked, and what the AI says about it. */
 export const Thinking = ({ text, ai }: { text: string; ai: AiState }) => (
-  <div className="feedback"><h4>Your thinking</h4><Mine text={text} /><AiFeedback {...ai} aboutThinking /></div>
+  <div className="feedback"><Titled icon="think" title="Your thinking"><Mine text={text} /></Titled><AiFeedback {...ai} aboutThinking /></div>
 );
 
-/** Questions about the code after the feedback. `onAsk` is missing while AI feedback is off. */
-export function AskBox({ asked, onAsk }: { asked: Exchange[]; onAsk?: (text: string) => Promise<void> }) {
-  const [text, setText] = useState<string | null>(null);
+/** Questions about the code after the feedback. A button elsewhere on the page opens the box for a new one. */
+export function AskBox({ asked, open, onAsk, onClose }: { asked: Exchange[]; open: boolean; onAsk: (text: string) => Promise<void>; onClose: () => void }) {
+  const [text, setText] = useState("");
   const [waiting, setWaiting] = useState(false);
   const [problem, setProblem] = useState("");
-  if (!onAsk && asked.length === 0) return null;
+  if (!open && asked.length === 0) return null;
   const send = async () => {
-    const ask = text?.trim();
+    const ask = text.trim();
     if (!ask || waiting) return;
     setWaiting(true);
     setProblem("");
     try {
-      await onAsk!(ask);
-      setText(null);
+      await onAsk(ask);
+      setText("");
+      onClose();
     } catch (error) {
       setProblem((error as Error).message);
     } finally {
       setWaiting(false);
     }
   };
+  const label = "What do you want to know about this code?";
   return (
     <div className="ask">
-      {asked.map((e, i) => <div key={i} className="feedback"><h4>You asked</h4><Mine text={e.ask} /><section className="ai"><h3>AI answer</h3><p><Prose>{e.reply}</Prose></p></section></div>)}
-      {onAsk && (text === null
-        ? <button type="button" onClick={() => setText("")}>{asked.length ? "Ask something else" : "Ask about this"}</button>
-        : (
-          <form onSubmit={(e) => { e.preventDefault(); void send(); }}>
-            <label>What do you want to know about this code?<textarea rows={2} autoFocus maxLength={MAX_ANSWER} readOnly={waiting} value={text} onChange={(e) => setText(e.target.value)} /></label>
-            {problem && <p className="note" role="alert">{problem}</p>}
-            {waiting ? <p className="note" role="status">The AI is thinking…</p>
-              : <p className="actions"><button type="submit" className="primary" disabled={text.trim() === ""}>Ask the AI</button><button type="button" className="quiet" onClick={() => { setText(null); setProblem(""); }}>Cancel</button></p>}
-          </form>
-        ))}
+      {asked.map((e, i) => (
+        <div key={i} className="feedback">
+          <Titled icon="ask" title="You asked"><Mine text={e.ask} /></Titled>
+          <Titled icon="ai" title="AI answer" tone="accent"><p className="reply"><Prose>{e.reply}</Prose></p></Titled>
+        </div>
+      ))}
+      {open && (
+        <form onSubmit={(e) => { e.preventDefault(); void send(); }}>
+          <textarea rows={2} autoFocus maxLength={MAX_ANSWER} aria-label={label} placeholder={label} readOnly={waiting} value={text} onChange={(e) => setText(e.target.value)} />
+          {problem && <p className="note" role="alert">{problem}</p>}
+          {waiting ? <p className="note" role="status">The AI is thinking…</p> : (
+            <p className="row end">
+              <IconButton icon="cross" label="Cancel" onClick={() => { setText(""); setProblem(""); onClose(); }} />
+              <IconButton type="submit" icon="next" label="Ask the AI" className="primary" disabled={text.trim() === ""} />
+            </p>
+          )}
+        </form>
+      )}
     </div>
   );
 }
@@ -100,11 +115,9 @@ export function Feedback({ question, answer, rating, ai, onRate }: Props) {
   if (key.kind === "explain" && answer.kind === "explain") {
     return (
       <div className="feedback">
-        <h4>Your answer</h4>
-        <Mine text={answer.text} code={key.code} />
+        <Titled icon="you" title="Your answer"><Mine text={answer.text} code={key.code} /></Titled>
         <AiFeedback {...ai} />
-        <h4>Model answer</h4>
-        <p><Prose>{key.model}</Prose></p>
+        <Titled icon="check" title="Model answer" tone="correct"><p><Prose>{key.model}</Prose></p></Titled>
         {!ai.reply && !ai.waiting && (
           <>
             <h4>Check your wording</h4>
@@ -114,9 +127,9 @@ export function Feedback({ question, answer, rating, ai, onRate }: Props) {
           </>
         )}
         <fieldset className="rate">
-          <legend>{ai.reply ? "Disagree with the AI? Change the rating." : "How did your answer compare?"}</legend>
+          <legend className="unseen">{ai.reply ? "Disagree with the AI? Change the rating." : "How did your answer compare?"}</legend>
           <div>{CHOICES.map(([verdict, label]) => (
-            <button key={verdict} type="button" className={verdict} aria-pressed={rating?.verdict === verdict} onClick={() => onRate(verdict)}>{label}</button>
+            <IconButton key={verdict} icon={VERDICT_ICON[verdict]} label={label} className={verdict} aria-pressed={rating?.verdict === verdict} onClick={() => onRate(verdict)} />
           ))}</div>
         </fieldset>
       </div>
@@ -132,7 +145,7 @@ export function Feedback({ question, answer, rating, ai, onRate }: Props) {
           return (
             <li key={i} className={right ? "right" : "wrong"}>
               <code>{row.input}</code>
-              <p className="result"><strong>{right ? "Correct:" : "Missed."}</strong> {!right && "The answer is "}{row.throws ? <>an error, <code>{row.throws}</code></> : <code>{row.expected}</code>}
+              <p className="result"><strong data-name={right ? "Correct" : "Missed"}><Icon name={right ? "check" : "cross"} /><span className="unseen">{right ? "Correct:" : "Missed."}</span></strong> {!right && <span className="unseen">The answer is </span>}{row.throws ? <>an error, <code>{row.throws}</code></> : <code>{row.expected}</code>}
                 {!right && <span className="entered">You answered {entered?.error ? "error" : entered?.text.trim() ? <code>{entered.text}</code> : "nothing"}</span>}</p>
               <p>{row.why}</p>
             </li>
@@ -146,10 +159,9 @@ export function Feedback({ question, answer, rating, ai, onRate }: Props) {
     const right = rating?.verdict === "correct";
     return (
       <div className="feedback">
-        {!right && <><h4>Your table</h4>{mine.length ? <Trace columns={key.columns} rows={mine} marks={key.rows} /> : <Mine text="" />}</>}
+        {!right && <Titled icon="cross" title="Your table, missed" tone="missed">{mine.length ? <Trace columns={key.columns} rows={mine} marks={key.rows} /> : <Mine text="" />}</Titled>}
         {note && <p className="note"><Prose>{note}</Prose></p>}
-        <h4>{right ? "Your table is right" : "Correct table"}</h4>
-        <Trace columns={key.columns} rows={key.rows} />
+        <Titled icon="check" title={right ? "Your table is right" : "Correct table"} tone="correct"><Trace columns={key.columns} rows={key.rows} /></Titled>
         <p><Prose>{question.explanation ?? ""}</Prose></p>
       </div>
     );
@@ -157,10 +169,9 @@ export function Feedback({ question, answer, rating, ai, onRate }: Props) {
   if (key.kind === "value" && answer.kind === "value") {
     return (
       <div className="feedback">
-        {rating?.verdict !== "correct" && <><h4>Your answer</h4>{answer.error ? <p className="mine">It causes an error.</p> : answer.text.trim() ? <pre className="shown">{answer.text}</pre> : <Mine text="" />}</>}
+        {rating?.verdict !== "correct" && <Titled icon={rating ? VERDICT_ICON[rating.verdict] : "you"} title="Your answer" tone={rating?.verdict}>{answer.error ? <p className="mine">It causes an error.</p> : answer.text.trim() ? <pre className="shown">{answer.text}</pre> : <Mine text="" />}</Titled>}
         {note && <p className="note"><Prose>{note}</Prose></p>}
-        <h4>Correct answer</h4>
-        <pre className="shown">{key.throws ? `Error: ${key.throws}` : key.expected}</pre>
+        <Titled icon="check" title="Correct answer" tone="correct"><pre className="shown">{key.throws ? `Error: ${key.throws}` : key.expected}</pre></Titled>
         <p><Prose>{question.explanation ?? ""}</Prose></p>
       </div>
     );
@@ -168,10 +179,9 @@ export function Feedback({ question, answer, rating, ai, onRate }: Props) {
   if (key.kind === "output" && answer.kind === "output") {
     return (
       <div className="feedback">
-        {rating?.verdict !== "correct" && <><h4>Your answer</h4>{answer.text.trim() ? <pre className="shown">{answer.text}</pre> : <Mine text="" />}</>}
+        {rating?.verdict !== "correct" && <Titled icon={rating ? VERDICT_ICON[rating.verdict] : "you"} title="Your answer" tone={rating?.verdict}>{answer.text.trim() ? <pre className="shown">{answer.text}</pre> : <Mine text="" />}</Titled>}
         {note && <p className="note"><Prose>{note}</Prose></p>}
-        <h4>Correct answer</h4>
-        <pre className="shown">{key.expected}</pre>
+        <Titled icon="check" title="Correct answer" tone="correct"><pre className="shown">{key.expected}</pre></Titled>
         <p><Prose>{question.explanation ?? ""}</Prose></p>
       </div>
     );

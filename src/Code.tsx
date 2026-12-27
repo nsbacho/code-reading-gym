@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import type { Item } from "./content";
+import { IconButton } from "./Icon";
 
 const TOKEN = /(\/\/.*)|("(?:\\.|[^"\\])*")|\b(public|private|static|class|void|int|double|boolean|new|return|if|else|for|while|true|false|null|this)\b|\b([A-Z]\w*)\b|\b(\d+(?:\.\d+)?)\b/g;
 const KINDS = ["comment", "string", "keyword", "type", "number"];
@@ -52,10 +53,10 @@ export function CodePanel({ item }: { item: Item }) {
   return (
     <>
       <div className="code-panel" ref={panel}><Listing item={item} /></div>
-      {away && <button type="button" className="show-code" onClick={() => dialog.current!.showModal()}>Show code</button>}
+      {away && <IconButton icon="code" label="Show code" className="show-code" onClick={() => dialog.current!.showModal()} />}
       <dialog ref={dialog} className="code-dialog" aria-label="Code" onClick={(e) => e.target === dialog.current && dialog.current!.close()}>
         <div>
-          <button type="button" className="quiet" onClick={() => dialog.current!.close()}>Back to the question</button>
+          <IconButton icon="cross" label="Back to the question" onClick={() => dialog.current!.close()} />
           <Listing item={item} />
         </div>
       </dialog>

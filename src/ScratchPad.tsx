@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { IconButton } from "./Icon";
 import { hasInk, readNotes, type Stroke, visible, writeNotes } from "./scratch";
 
 const WIDTH = 1000;
@@ -25,11 +26,10 @@ function draw(ctx: CanvasRenderingContext2D, stroke: Stroke, scale: number, ink:
 
 /**
  * A box to write in while reading the code. A pencil or a mouse always writes. A finger scrolls the page,
- * unless the learner chooses to draw with it.
+ * unless the learner chooses to draw with it. The notes are kept while the pad is hidden.
  */
-export function ScratchPad({ pad }: { pad: string }) {
+export function ScratchPad({ pad, onHide }: { pad: string; onHide: () => void }) {
   const [strokes, setStrokes] = useState(() => readNotes(pad));
-  const [shown, setShown] = useState(() => hasInk(strokes));
   const [tool, setTool] = useState<"pen" | "eraser">("pen");
   const [finger, setFinger] = useState(false);
   const canvas = useRef<HTMLCanvasElement>(null);
@@ -55,20 +55,20 @@ export function ScratchPad({ pad }: { pad: string }) {
     if (active.current) draw(ctx, active.current.stroke, scale, ink);
   }, []);
 
-  useEffect(redraw, [strokes, shown]);
+  useEffect(redraw, [strokes]);
   useEffect(() => {
     const el = canvas.current;
-    if (!shown || !el) return;
+    if (!el) return;
     const size = new ResizeObserver(redraw);
     size.observe(el);
     const colors = matchMedia("(prefers-color-scheme: dark)");
     colors.addEventListener("change", redraw);
     return () => { size.disconnect(); colors.removeEventListener("change", redraw); };
-  }, [shown]);
+  }, []);
   useEffect(() => {
     // Safari scrolls the page with the pencil too, unless the touch itself is refused. React can't do that, because its listeners are passive.
     const el = canvas.current;
-    if (!shown || !el) return;
+    if (!el) return;
     const refuse = (e: TouchEvent) => {
       const pencil = [...e.changedTouches].some((t) => (t as Touch & { touchType?: string }).touchType === "stylus");
       if ((finger || pencil || active.current) && e.cancelable) e.preventDefault();
@@ -76,7 +76,7 @@ export function ScratchPad({ pad }: { pad: string }) {
     el.addEventListener("touchstart", refuse, { passive: false });
     el.addEventListener("touchmove", refuse, { passive: false });
     return () => { el.removeEventListener("touchstart", refuse); el.removeEventListener("touchmove", refuse); };
-  }, [shown, finger]);
+  }, [finger]);
 
   const add = (e: PointerEvent) => {
     const { points } = active.current!.stroke;
@@ -114,16 +114,15 @@ export function ScratchPad({ pad }: { pad: string }) {
     keep([...latest.current, stroke]);
   };
 
-  if (!shown) return <p className="scratch-open"><button type="button" onClick={() => setShown(true)}>Scratch pad</button></p>;
   return (
     <section className="scratch" aria-label="Scratch pad">
       <p className="tools">
-        <button type="button" aria-pressed={tool === "pen"} onClick={() => setTool("pen")}>Pen</button>
-        <button type="button" aria-pressed={tool === "eraser"} onClick={() => setTool("eraser")}>Eraser</button>
-        <button type="button" disabled={strokes.length === 0} onClick={() => keep(strokes.slice(0, -1))}>Undo</button>
-        <button type="button" disabled={!hasInk(strokes)} onClick={() => keep([...strokes, { tool: "clear" }])}>Clear</button>
-        <button type="button" className="finger" aria-pressed={finger} onClick={() => setFinger(!finger)}>Draw with finger</button>
-        <button type="button" className="quiet" onClick={() => setShown(false)}>Hide</button>
+        <IconButton icon="pen" label="Pen" aria-pressed={tool === "pen"} onClick={() => setTool("pen")} />
+        <IconButton icon="eraser" label="Eraser" aria-pressed={tool === "eraser"} onClick={() => setTool("eraser")} />
+        <IconButton icon="undo" label="Undo" disabled={strokes.length === 0} onClick={() => keep(strokes.slice(0, -1))} />
+        <IconButton icon="trash" label="Clear" disabled={!hasInk(strokes)} onClick={() => keep([...strokes, { tool: "clear" }])} />
+        <IconButton icon="finger" label="Draw with finger" className="finger" aria-pressed={finger} onClick={() => setFinger(!finger)} />
+        <IconButton icon="cross" label="Hide" className="last" onClick={onHide} />
       </p>
       <canvas ref={canvas} role="img" aria-label="Your notes" className={finger ? "finger-draws" : undefined}
         onPointerDown={start} onPointerMove={move} onPointerUp={stop} onPointerCancel={stop} />

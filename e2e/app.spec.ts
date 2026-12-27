@@ -235,11 +235,38 @@ test("the code can be brought back while reading the feedback", async ({ page, i
   test.skip(!isMobile, "On a wide screen the code stays beside the question.");
   await page.goto("/#/do/shared-pairs.purpose/main");
   await answer(page, find("shared-pairs", "purpose"), true);
-  await page.getByRole("button", { name: "Flag a problem" }).scrollIntoViewIfNeeded();
+  await page.getByRole("button", { name: "Next question" }).scrollIntoViewIfNeeded();
   await page.getByRole("button", { name: "Show code" }).click();
   await expect(page.getByRole("dialog").getByLabel("Java code")).toBeVisible();
   await page.getByRole("button", { name: "Back to the question" }).click();
   await expect(page.getByRole("dialog")).toBeHidden();
+});
+
+test("an icon shows its name when pointed at or held, and holding it doesn't press it", async ({ page }) => {
+  await page.goto("/#/do/shared-pairs.purpose/main");
+  const name = page.locator(".icon-name");
+  const flag = page.getByRole("button", { name: "Flag a problem" });
+  await flag.hover();
+  await expect(name).toHaveText("Flag a problem");
+  const { x, width } = (await name.boundingBox())!;
+  expect(x + width).toBeLessThanOrEqual(page.viewportSize()!.width);
+  await page.mouse.move(5, 400);
+  await expect(name).toHaveCount(0);
+  const hold = (time: number) => flag.evaluate(async (el, ms) => {
+    const { left, top } = el.getBoundingClientRect();
+    const send = (type: string) => el.dispatchEvent(new PointerEvent(type, { pointerType: "touch", bubbles: true, clientX: left + 9, clientY: top + 9 }));
+    send("pointerdown");
+    await new Promise((done) => setTimeout(done, ms));
+    const shown = document.querySelector(".icon-name")?.textContent;
+    send("pointerup");
+    el.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true, detail: 1 }));
+    return shown;
+  }, time);
+  expect(await hold(700)).toBe("Flag a problem");
+  await expect(name).toHaveCount(0);
+  await expect(page.getByLabel("What's wrong or confusing?")).toHaveCount(0);
+  expect(await hold(50)).toBeUndefined();
+  await expect(page.getByLabel("What's wrong or confusing?")).toBeVisible();
 });
 
 test("the app opens with no connection", async ({ page, context }) => {
@@ -371,6 +398,7 @@ test("the AI responds to the thinking behind a marked answer, without changing t
   const sent = await standIn(page, { "/reasoning": () => thinking });
   await turnOnAi(page);
   await page.goto(chain);
+  await page.getByRole("button", { name: "Explain your thinking" }).click();
   await page.getByLabel("Explain your thinking (optional)").fill("12 is over 10, so the second one runs.");
   await page.reload();
   await expect(page.getByLabel("Explain your thinking (optional)")).toHaveValue("12 is over 10, so the second one runs.");
@@ -383,6 +411,7 @@ test("the AI responds to the thinking behind a marked answer, without changing t
   await expect(page.getByText("With 7 it still prints 1.")).toBeVisible();
   expect(sent).toEqual([{ path: "/reasoning", body: { item: "branch-order.chain", part: "main", question: "chain", answer: "1", verdict: "correct", thinking: "12 is over 10, so the second one runs." } }]);
   await page.goto(chain);
+  await page.getByRole("button", { name: "Explain your thinking" }).click();
   await expect(page.getByLabel("Explain your thinking (optional)")).toHaveValue("");
 });
 
@@ -413,7 +442,7 @@ test("the learner can ask about the code, more than once", async ({ page }) => {
 test("a question that can't be sent is kept, and nothing new shows while AI feedback is off", async ({ page }) => {
   await page.route("https://feedback.test/**", (route) => route.abort());
   await page.goto(chain);
-  await expect(page.getByText("Explain your thinking")).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Explain your thinking" })).toHaveCount(0);
   await page.getByRole("textbox").fill("1");
   await page.getByRole("button", { name: "Check my answer" }).click();
   await expect(page.getByRole("heading", { name: "Takeaway" })).toBeVisible();
