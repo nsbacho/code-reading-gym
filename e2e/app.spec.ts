@@ -97,6 +97,36 @@ test("a missed question comes back the next day and clears", async ({ page }) =>
   await expect(page.getByText("That clears it from your follow-ups.")).toBeVisible();
 });
 
+test("something answered correctly comes back for review a week later", async ({ page }) => {
+  await page.clock.setFixedTime(new Date(2027, 0, 4, 20));
+  const [first, second] = snippets;
+  for (const snippet of [first, second]) {
+    await page.goto(`/#/do/${snippet.id}.${snippet.questions[0].id}/main`);
+    await answer(page, snippet.questions[0], true);
+  }
+  await page.goto("/#/");
+  await expect(page.getByRole("link", { name: "Follow-ups" })).toContainText(/Next one .*11/);
+  await page.goto("/#/follow-ups");
+  await expect(page.getByText(/Next review .*11/)).toBeVisible();
+  await page.clock.setFixedTime(new Date(2027, 0, 11, 7));
+  await page.goto("/#/");
+  await page.reload();
+  await expect(page.getByRole("link", { name: "Follow-ups" })).toContainText("2 to review");
+  await noSidewaysScroll(page);
+  await page.getByRole("link", { name: "Follow-ups" }).click();
+  await noSidewaysScroll(page);
+  await page.getByRole("button", { name: "Try review" }).first().click();
+  await expect(page.locator(".eyebrow")).toContainText("review");
+  await answer(page, first.followUp.question, true);
+  await expect(page.getByText("It goes to the back of the line for review.")).toBeVisible();
+  await page.getByRole("button", { name: "Next review" }).click();
+  await answer(page, second.followUp.question, false);
+  await expect(page.getByText(/This will come back as a follow-up .*12/)).toBeVisible();
+  await expect(page.getByRole("button", { name: "Next review" })).toHaveCount(0);
+  await page.goto("/#/");
+  await expect(page.getByRole("link", { name: "Follow-ups" })).toContainText(/Next one .*12/);
+});
+
 test("progress from the first version of the app is kept", async ({ page }) => {
   await page.clock.setFixedTime(new Date(2027, 0, 5, 7));
   const rating = (verdict: string, by: string) => ({ verdict, by, at: "2027-01-04T10:00:00.000Z" });

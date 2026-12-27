@@ -67,27 +67,89 @@ export function overall(attempt: Attempt): Verdict {
   return verdicts.every((v) => v === "missed") ? "missed" : "partly";
 }
 
+/** How long after the last answer about a snippet its review comes up, and how many reviews one day offers. */
+export const REVIEW_AFTER_DAYS = 7;
+export const REVIEWS_PER_DAY = 3;
+
 export interface Mistake { snippet: string; followUp: Item; dueOn: Date }
 
-const nextDay = (iso: string) => {
-  const day = new Date(iso);
-  return new Date(day.getFullYear(), day.getMonth(), day.getDate() + 1);
+const daysAfter = (at: string | Date, days: number) => {
+  const day = new Date(at);
+  return new Date(day.getFullYear(), day.getMonth(), day.getDate() + days);
 };
+
+export const isFollowUp = (item: Item) => item.kind === "followUp" || item.part === "followUp";
+
+interface Standing {
+  /** When a question about the snippet was last answered. */
+  lastAt: string;
+  /** False until an answer about the snippet has been rated. */
+  known: boolean;
+  /** When it was last missed, unless its follow-up has been answered correctly since. */
+  missedAt?: string;
+}
+
+/**
+ * Goes through the answers in order to see where each snippet stands. A follow-up question answered while its snippet
+ * had no open mistake was a review. "Go deeper" questions are extra, so they don't count.
+ */
+function standings(progress: Progress) {
+  const snippets = new Map<string, Standing>();
+  const reviews: Attempt[] = [];
+  for (const attempt of progress.attempts) {
+    const item = itemOf(attempt);
+    if (!item || item.kind === "deeper") continue;
+    const before = snippets.get(item.snippet);
+    if (isFollowUp(item) && before?.known && !before.missedAt) reviews.push(attempt);
+    const now: Standing = { known: false, ...before, lastAt: attempt.submittedAt };
+    if (isRated(attempt, item)) {
+      now.known = true;
+      if (overall(attempt) !== "correct") now.missedAt = attempt.submittedAt;
+      else if (isFollowUp(item)) delete now.missedAt;
+    }
+    snippets.set(item.snippet, now);
+  }
+  return { snippets, reviews };
+}
 
 /**
  * A snippet joins the list when a question about it wasn't fully correct, and leaves it when its follow-up is.
- * The follow-up is due from the day after the latest miss. "Go deeper" questions are extra, so they don't count.
+ * The follow-up is due from the day after the latest miss.
  */
 export function mistakes(progress: Progress): Mistake[] {
-  const found = new Map<string, Mistake>();
-  for (const attempt of progress.attempts) {
-    const item = itemOf(attempt);
-    if (!item || item.kind === "deeper" || !isRated(attempt, item)) continue;
-    if (overall(attempt) !== "correct") {
-      found.set(item.snippet, { snippet: item.snippet, followUp: followUpOf(item.snippet), dueOn: nextDay(attempt.submittedAt) });
-    } else if (item.kind === "followUp" || item.part === "followUp") found.delete(item.snippet);
-  }
-  return [...found.values()].sort((a, b) => a.dueOn.getTime() - b.dueOn.getTime());
+  return [...standings(progress).snippets]
+    .flatMap(([snippet, { missedAt }]) => (missedAt ? [{ snippet, followUp: followUpOf(snippet), dueOn: daysAfter(missedAt, 1) }] : []))
+    .sort((a, b) => a.dueOn.getTime() - b.dueOn.getTime());
+}
+
+export interface Review { snippet: string; followUp: Item; dueOn: Date }
+
+/**
+ * Snippets without an open mistake come back for review with their follow-up question, the longest unseen first.
+ * `ready` is empty while a follow-up is due. `nextOn` is the day of the next review when none is ready.
+ */
+export function reviews(progress: Progress, now: Date): { ready: Review[]; nextOn?: Date } {
+  const { snippets, reviews: done } = standings(progress);
+  const today = daysAfter(now, 0);
+  const waiting = [...snippets]
+    .filter(([, s]) => s.known && !s.missedAt)
+    .sort(([, a], [, b]) => new Date(a.lastAt).getTime() - new Date(b.lastAt).getTime())
+    .map(([snippet, { lastAt }]) => ({ snippet, followUp: followUpOf(snippet), dueOn: daysAfter(lastAt, REVIEW_AFTER_DAYS) }));
+  const left = REVIEWS_PER_DAY - done.filter((a) => daysAfter(a.submittedAt, 0).getTime() === today.getTime()).length;
+  const blocked = left <= 0 || mistakes(progress).some((m) => m.dueOn <= now);
+  const ready = blocked ? [] : waiting.filter((r) => r.dueOn <= now).slice(0, left);
+  if (ready.length > 0 || !waiting[0]) return { ready };
+  const { dueOn } = waiting[0];
+  return { ready, nextOn: dueOn <= now ? daysAfter(now, 1) : dueOn };
+}
+
+/** The ids of the answers that were given as reviews. */
+export const reviewIds = (progress: Progress) => new Set(standings(progress).reviews.map((a) => a.id));
+
+/** True when answering this item now would be a review. */
+export function wouldBeReview(progress: Progress, item: Item): boolean {
+  const standing = standings(progress).snippets.get(item.snippet);
+  return isFollowUp(item) && standing !== undefined && standing.known && !standing.missedAt;
 }
 
 /** An attempt that was submitted but still has written answers to rate. */
