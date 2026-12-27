@@ -234,6 +234,13 @@ describe("reading open flags", () => {
     expect(model).not.toHaveBeenCalled();
   });
 
+  test("ignores a line break that was pasted along with the key", async () => {
+    env.READ_KEY = "read key\n";
+    expect((await read("read key")).status).toBe(200);
+    env.READ_KEY = "\n";
+    expect((await read("")).status).toBe(503);
+  });
+
   test("stays closed without a read key, and slows down guessing", async () => {
     env.READ_KEY = "";
     expect((await read("")).status).toBe(503);

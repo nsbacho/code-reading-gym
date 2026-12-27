@@ -108,9 +108,11 @@ async function sync(request: Request, env: Env): Promise<Result> {
 
 /** Lists the owner's open flags for whoever fixes the questions. The key for it opens nothing else, and a passcode doesn't work here. */
 async function openFlags(request: Request, env: Env): Promise<Result> {
-  if (!env.READ_KEY) return problem(503, "The server is missing its read key.");
+  // Copying a key in a terminal often takes a line break along, which a request can't hold.
+  const key = env.READ_KEY?.trim();
+  if (!key) return problem(503, "The server is missing its read key.");
   if (!(await env.SYNC_LIMIT.limit({ key: "read" })).success) return problem(429, "Too many requests");
-  if (!(await samePasscode(readPasscode(request), env.READ_KEY))) return problem(401, "Wrong key");
+  if (!(await samePasscode(readPasscode(request).trim(), key))) return problem(401, "Wrong key");
   const response = await env.RECORDS.get(env.RECORDS.idFromName("owner") as never).fetch("https://record/", { method: "GET" });
   if (!response.ok) return problem(502, "The progress record couldn't be read");
   const flags = await response.json() as Flag[];
