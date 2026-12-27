@@ -110,7 +110,7 @@ function Page({ title, eyebrow, children, retro }: { title: string; eyebrow?: st
 }
 
 /** A question or its feedback. It has its own look, and icons in place of most words. */
-function QuestionPage({ title, eyebrow, update, item, pad, children }: { title: string; eyebrow: string; update: Update; item: Item; pad?: { shown: boolean; toggle: () => void }; children: ReactNode }) {
+function QuestionPage({ title, eyebrow, update, item, children }: { title: string; eyebrow: string; update: Update; item: Item; children: ReactNode }) {
   useEffect(() => { document.title = `${title} · Code Reading Gym`; }, [title]);
   const [flagging, setFlagging] = useState<"no" | "open" | "saved">("no");
   return (
@@ -119,7 +119,6 @@ function QuestionPage({ title, eyebrow, update, item, pad, children }: { title: 
         <a className="icon-button" href="#/" aria-label="Home" data-name="Home"><Icon name="home" /></a>
         <div><p className="eyebrow unseen">{eyebrow}</p><h1>{title}</h1></div>
         <SyncIcon />
-        {pad && <IconButton icon="pad" label="Scratch pad" aria-pressed={pad.shown} onClick={pad.toggle} />}
         <IconButton icon="flag" label="Flag a problem" aria-pressed={flagging === "open"} onClick={() => setFlagging(flagging === "open" ? "no" : "open")} />
       </header>
       {flagging === "open" && <FlagForm update={update} item={item} onDone={(saved) => setFlagging(saved ? "saved" : "no")} />}
@@ -230,7 +229,6 @@ function Practice({ progress, update, item, asReview }: ScreenProps & { item: It
   const thoughts = progress.thoughts?.[key] ?? {};
   const [asking, setAsking] = useState(false);
   const [explaining, setExplaining] = useState<string[]>([]);
-  const [padShown, setPadShown] = useState(() => hasInk(readNotes(questionPad(key))));
   const answers = Object.fromEntries(item.questions.map((q) => [q.id, draft[q.id] ?? emptyAnswer(q.answer)]));
   const [review] = useState(() => wouldBeReview(progress, item, asReview));
   const blank = item.questions.some((q) => isIncomplete(answers[q.id]!));
@@ -257,8 +255,8 @@ function Practice({ progress, update, item, asReview }: ScreenProps & { item: It
   };
   const think = (id: string, text: string) => update((p) => ({ ...p, thoughts: { ...p.thoughts, [key]: { ...p.thoughts?.[key], [id]: text } } }));
   return (
-    <QuestionPage title={titleOf(item, review)} eyebrow={eyebrow(item, review)} update={update} item={item} pad={{ shown: padShown, toggle: () => setPadShown(!padShown) }}>
-      <Split item={item} pad={padShown ? questionPad(key) : undefined} onHidePad={() => setPadShown(false)} note={seenBefore ? "You've seen similar code before. Something is different this time." : undefined}>
+    <QuestionPage title={titleOf(item, review)} eyebrow={eyebrow(item, review)} update={update} item={item}>
+      <Split item={item} pad={questionPad(key)} note={seenBefore ? "You've seen similar code before. Something is different this time." : undefined}>
         {elsewhere && <p className="tip" role="status">You've already answered this question on another device. <a href={`#/review/${elsewhere.id}`}>See that answer</a> or <a href="#/practice">go to the next question</a>.</p>}
         <form onSubmit={(e) => { e.preventDefault(); if (blank && !asking) setAsking(true); else send(); }}>
           <ol className="questions">{item.questions.map((q, i) => {
@@ -296,13 +294,13 @@ function Practice({ progress, update, item, asReview }: ScreenProps & { item: It
   );
 }
 
-const Split = ({ item, note, pad, onHidePad, children }: { item: Item; note?: string; pad?: string; onHidePad: () => void; children: ReactNode }) => (
+const Split = ({ item, note, pad, children }: { item: Item; note?: string; pad?: string; children: ReactNode }) => (
   <div className="split">
     <div className="reading">
       {note && <p className="tip">{note}</p>}
       {item.intro && <p className="intro"><Prose>{item.intro}</Prose></p>}
       <CodePanel item={item} />
-      {pad && <ScratchPad key={pad} pad={pad} onHide={onHidePad} />}
+      {pad && <ScratchPad key={pad} pad={pad} />}
     </div>
     <div className="answers">{children}</div>
   </div>
@@ -311,7 +309,6 @@ const Split = ({ item, note, pad, onHidePad, children }: { item: Item; note?: st
 function Review({ progress, update, attempt, item }: ScreenProps & { attempt: Attempt; item: Item }) {
   const now = useNow();
   const [hadNotes] = useState(() => hasInk(readNotes(feedbackPad(attempt.id))));
-  const [padShown, setPadShown] = useState(hadNotes);
   const [askingAbout, setAskingAbout] = useState<string>();
   const rated = isRated(attempt, item);
   const newest = progress.attempts.at(-1)?.id === attempt.id;
@@ -362,8 +359,8 @@ function Review({ progress, update, attempt, item }: ScreenProps & { attempt: At
     <AskBox asked={attempt.asked?.[q.id] ?? []} open={askingAbout === q.id} onAsk={(text) => askAbout(q, text)} onClose={() => setAskingAbout(undefined)} />
   );
   return (
-    <QuestionPage title={titleOf(item, isReview)} eyebrow={eyebrow(item, isReview)} update={update} item={item} pad={hadNotes ? { shown: padShown, toggle: () => setPadShown(!padShown) } : undefined}>
-      <Split item={item} pad={padShown ? feedbackPad(attempt.id) : undefined} onHidePad={() => setPadShown(false)}>
+    <QuestionPage title={titleOf(item, isReview)} eyebrow={eyebrow(item, isReview)} update={update} item={item}>
+      <Split item={item} pad={hadNotes ? feedbackPad(attempt.id) : undefined}>
         <ol className="questions">{item.questions.map((q, i) => (
           <li key={q.id}>
             <Prompt question={q} number={numberOf(item, i)} />
