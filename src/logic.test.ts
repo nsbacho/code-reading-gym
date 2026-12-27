@@ -157,20 +157,29 @@ describe("reviews", () => {
     expect(ready(withAttempts(right(0, 1), right(1, 2), reviewed(0, 10)), 20)).toEqual(names(1, 0));
   });
   test("can be brought up early, and start over once every answered question has been reviewed", () => {
-    const deeper = findItem(first.id, "deeper")!;
-    let progress = withAttempts(right(0, 1), attempt(deeper, 1, true), right(1, 2), attempt(items[2]!, 3, false));
+    const deeper = (index: number) => findItem(items[index]!.id, "deeper")!;
+    let progress = withAttempts(right(0, 1), right(1, 2), attempt(deeper(1), 2, true), attempt(items[2]!, 3, false));
     const seen: string[] = [];
-    for (let i = 0; i < 7; i++) {
+    for (let i = 0; i < 8; i++) {
       const { ready: none, next } = reviews(progress, on(4));
       expect(none).toEqual([]);
       seen.push(`${next!.item.id}/${next!.item.part}`);
       const at = new Date(2027, 0, 4, 9, i).toISOString();
-      progress = withAttempts(...progress.attempts, { ...attempt(next!.item, 4, true), id: `review-${i}`, submittedAt: at });
+      progress = withAttempts(...progress.attempts, { ...attempt(next!.item, 4, true), review: true, id: `review-${i}`, submittedAt: at });
     }
-    const [a, b] = [items[0]!, items[1]!].map((i) => ({ main: `${i.id}/main`, followUp: `${i.snippet}.follow-up/main` }));
-    const all = [a!.followUp, b!.followUp, a!.main, b!.main, `${first.id}/deeper`];
-    expect(seen).toEqual([...all, b!.followUp, a!.followUp]);
-    expect(reviewIds(progress).size).toBe(7);
+    const [a, b] = [items[0]!, items[1]!].map((i) => ({ main: `${i.id}/main`, deeper: `${i.id}/deeper`, followUp: `${i.snippet}.follow-up/main` }));
+    const all = [a!.followUp, b!.followUp, a!.deeper, b!.main, a!.main, b!.deeper];
+    expect(seen).toEqual([...all, a!.followUp, b!.followUp]);
+    expect(reviewIds(progress).size).toBe(8);
+  });
+  test("include a new Go deeper question only once its main question is answered, and count a miss there", () => {
+    const deeper = findItem(first.id, "deeper")!;
+    const before = [right(0, 1), reviewed(0, 10)];
+    expect(reviews(withAttempts(...before), on(11)).next!.item).toBe(deeper);
+    const tried = attempt(deeper, 11, false);
+    expect(mistakes(withAttempts(...before, { ...tried, review: true }))).toHaveLength(1);
+    expect(mistakes(withAttempts(...before, tried))).toEqual([]);
+    expect(reviews(withAttempts(...before, { ...attempt(deeper, 11, true), review: true }), on(12)).next!.item).toBe(first);
   });
   test("of any question count when missed, but don't change the stats or the round", () => {
     const deeper = findItem(first.id, "deeper")!;

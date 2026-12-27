@@ -25,6 +25,7 @@ interface ScreenProps { progress: Progress; update: Update }
 const go = (path: string) => { location.hash = path; };
 const swapTo = (path: string) => location.replace(`#${path}`);
 const doPath = (item: Item) => `/do/${item.id}/${item.part}`;
+const reviewPath = (item: Item) => `${doPath(item)}/review`;
 const day = new Intl.DateTimeFormat(undefined, { weekday: "short", month: "short", day: "numeric" });
 
 function useRoute(): string[] {
@@ -67,7 +68,7 @@ export function App() {
 
   const sync = useSync(progress, current, update);
 
-  const [screen = "", id = "", extra = ""] = useRoute();
+  const [screen = "", id = "", extra = "", mode = ""] = useRoute();
   // Scratch pad notes last until the learner leaves the feedback screen.
   useEffect(() => forgetFeedbackNotes(screen === "review" ? feedbackPad(id) : undefined), [screen, id]);
   const props = { progress, update };
@@ -75,7 +76,7 @@ export function App() {
   const item = screen === "do" ? findItem(id, extra as PartName) : undefined;
   const attempt = progress.attempts.find((a) => a.id === id);
   const answered = attempt && itemOf(attempt);
-  if (item) content = <Practice key={id + extra} {...props} item={item} />;
+  if (item) content = <Practice key={id + extra} {...props} item={item} asReview={mode === "review"} />;
   else if (screen === "review" && attempt && answered) content = <Review key={id} {...props} attempt={attempt} item={answered} />;
   else if (screen === "round") content = <RoundSummary {...props} level={Number(id)} number={Number(extra)} />;
   else if (screen === "practice") content = <PracticeStart {...props} />;
@@ -201,13 +202,13 @@ const Prompt = ({ question, number, id }: { question: Question; number: number |
 );
 const numberOf = (item: Item, index: number) => (item.questions.length > 1 ? index + 1 : undefined);
 
-function Practice({ progress, update, item }: ScreenProps & { item: Item }) {
+function Practice({ progress, update, item, asReview }: ScreenProps & { item: Item; asReview: boolean }) {
   const key = draftKey(item);
   const draft = progress.drafts[key] ?? {};
   const thoughts = progress.thoughts?.[key] ?? {};
   const [asking, setAsking] = useState(false);
   const answers = Object.fromEntries(item.questions.map((q) => [q.id, draft[q.id] ?? emptyAnswer(q.answer)]));
-  const [review] = useState(() => wouldBeReview(progress, item));
+  const [review] = useState(() => wouldBeReview(progress, item, asReview));
   const blank = item.questions.some((q) => isIncomplete(answers[q.id]!));
   const seenBefore = !review && item.changed && item.kind === "question" && progress.attempts.some((a) => itemOf(a)?.snippet === item.snippet);
   // Another device may answer this question while it is open here.
@@ -217,7 +218,7 @@ function Practice({ progress, update, item }: ScreenProps & { item: Item }) {
   const elsewhere = !sent && newest && newest.id !== known ? newest : undefined;
   const send = () => {
     setSent(true);
-    const attempt = submit(item, answers, new Date(), crypto.randomUUID(), thoughts);
+    const attempt = submit(item, answers, new Date(), crypto.randomUUID(), thoughts, review);
     update((p) => {
       const { [key]: _sent, ...drafts } = p.drafts;
       const { [key]: _alsoSent, ...otherThoughts } = p.thoughts ?? {};
@@ -328,10 +329,10 @@ function Review({ progress, update, attempt, item }: ScreenProps & { attempt: At
                 : isFollowUp(item) && <p>That clears it from your follow-ups.</p>)}
               {finished ? <button type="button" className="primary" onClick={() => go(`/round/${item.level}/${finished}`)}>See how the round went</button>
                 : (isReview || isFollowUp(item)) && nextDue ? <button type="button" className="primary" onClick={() => go(doPath(nextDue.followUp))}>Next follow-up</button>
-                : (isReview || isFollowUp(item)) && nextReview ? <button type="button" className="primary" onClick={() => go(doPath(nextReview.item))}>Next review</button>
+                : (isReview || isFollowUp(item)) && nextReview ? <button type="button" className="primary" onClick={() => go(reviewPath(nextReview.item))}>Next review</button>
                 : next ? <button type="button" className="primary" onClick={() => go(doPath(next))}>Next question</button>
                 : <button type="button" className="primary" onClick={() => go("/practice")}>Back to Practice</button>}
-              {isReview && !nextReview && anyReview && <button type="button" onClick={() => go(doPath(anyReview.item))}>Review another now</button>}
+              {isReview && !nextReview && anyReview && <button type="button" onClick={() => go(reviewPath(anyReview.item))}>Review another now</button>}
               {deeper && !latest(progress, deeper) && <button type="button" onClick={() => go(doPath(deeper))}>Go deeper with this code</button>}
             </>
           )}
@@ -502,7 +503,7 @@ function FollowUps({ progress }: ScreenProps) {
         <ul className="list">{ready.map((review) => (
           <li key={review.snippet}>
             <div><strong>{findSnippet(review.snippet)!.title}</strong><span>{reviewLabel(review)}</span></div>
-            <button type="button" onClick={() => go(doPath(review.item))}>Try review</button>
+            <button type="button" onClick={() => go(reviewPath(review.item))}>Try review</button>
           </li>
         ))}</ul></>
       )}
@@ -520,7 +521,7 @@ function FollowUps({ progress }: ScreenProps) {
       {ready.length === 0 && next && (
         <section className="review-now">
           {nextOn && !list.some((m) => m.dueOn <= now) && <p className="state">Next review {day.format(nextOn)}</p>}
-          <button type="button" onClick={() => go(doPath(next.item))}>Review one now</button>
+          <button type="button" onClick={() => go(reviewPath(next.item))}>Review one now</button>
         </section>
       )}
     </Page>

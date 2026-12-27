@@ -13,6 +13,8 @@ export interface Attempt {
   exerciseId: string;
   part: PartName;
   submittedAt: string;
+  /** True when it was opened as a review. Without this, a first try at a "Go deeper" question looks the same either way. */
+  review?: true;
   answers: Record<string, Answer>;
   ratings: Record<string, Rating>;
   /** How the learner got an answer that the app marks, if they said. */
@@ -47,7 +49,7 @@ export const emptyProgress = (): Progress => ({ version: 1, level: null, attempt
 export const draftKey = (item: Item) => `${item.id}/${item.part}`;
 export const itemOf = (attempt: Attempt) => findItem(attempt.exerciseId, attempt.part);
 
-export function submit(item: Item, answers: Record<string, Answer>, now: Date, id: string, thoughts: Record<string, string> = {}): Attempt {
+export function submit(item: Item, answers: Record<string, Answer>, now: Date, id: string, thoughts: Record<string, string> = {}, review = false): Attempt {
   const at = now.toISOString();
   const ratings: Attempt["ratings"] = {};
   for (const q of item.questions) {
@@ -55,7 +57,7 @@ export function submit(item: Item, answers: Record<string, Answer>, now: Date, i
     if (verdict) ratings[q.id] = { verdict, by: "app", at };
   }
   const thinking = Object.fromEntries(Object.entries(thoughts).filter(([, text]) => text.trim() !== ""));
-  return { id, exerciseId: item.id, part: item.part, submittedAt: at, answers, ratings, ...(Object.keys(thinking).length > 0 && { thinking }) };
+  return { id, exerciseId: item.id, part: item.part, submittedAt: at, ...(review && { review: true as const }), answers, ratings, ...(Object.keys(thinking).length > 0 && { thinking }) };
 }
 
 export const isRated = (attempt: Attempt, item: Item) => item.questions.every((q) => attempt.ratings[q.id]);
@@ -91,9 +93,12 @@ interface Standing {
   answered: Map<string, { lastAt: string; reviewed: boolean }>;
 }
 
-/** Answering an item is a review when its snippet has no open mistake, and the item is a follow-up or was answered before. */
-const countsAsReview = (standing: Standing | undefined, item: Item) =>
-  standing !== undefined && standing.known && !standing.missedAt && (isFollowUp(item) || standing.answered.has(draftKey(item)));
+/**
+ * Answering an item is a review when its snippet has no open mistake, and the item is a follow-up, was answered before,
+ * or was opened as a review.
+ */
+const countsAsReview = (standing: Standing | undefined, item: Item, asReview = false) =>
+  standing !== undefined && standing.known && !standing.missedAt && (asReview || isFollowUp(item) || standing.answered.has(draftKey(item)));
 
 /**
  * Goes through the answers in order to see where each snippet stands. "Go deeper" questions are extra, so they only
@@ -106,7 +111,7 @@ function standings(progress: Progress) {
     const item = itemOf(attempt);
     if (!item) continue;
     const now: Standing = snippets.get(item.snippet) ?? { lastAt: "", known: false, answered: new Map() };
-    const review = countsAsReview(now, item);
+    const review = countsAsReview(now, item, attempt.review);
     if (review) reviews.push(attempt);
     now.lastAt = attempt.submittedAt;
     now.answered.set(draftKey(item), { lastAt: attempt.submittedAt, reviewed: review || (now.answered.get(draftKey(item))?.reviewed ?? false) });
@@ -133,13 +138,17 @@ export function mistakes(progress: Progress): Mistake[] {
 export interface Review { snippet: string; item: Item; dueOn: Date }
 
 /**
- * The question to review next about a snippet: its follow-up if that is still new, then whatever hasn't been reviewed
- * yet, then the one reviewed longest ago. Archived questions don't come back, because newer ones replaced them.
+ * The question to review next about a snippet: its follow-up if that is still new, then the "Go deeper" questions that
+ * are still new and whose main question has been answered, then whatever hasn't been reviewed yet, then the one reviewed
+ * longest ago. Archived questions don't come back, because newer ones replaced them.
  */
 function nextForm(snippet: string, { answered }: Standing): { item: Item; again: boolean } {
   const followUp = followUpOf(snippet);
   if (!answered.has(draftKey(followUp))) return { item: followUp, again: false };
-  const forms = ITEMS.filter((item) => item.snippet === snippet && item.kind !== "archived" && answered.has(draftKey(item)))
+  const items = ITEMS.filter((item) => item.snippet === snippet && item.kind !== "archived");
+  const newDeeper = items.find((item) => item.kind === "deeper" && !answered.has(draftKey(item)) && answered.has(draftKey(findItem(item.id, "main")!)));
+  if (newDeeper) return { item: newDeeper, again: false };
+  const forms = items.filter((item) => answered.has(draftKey(item)))
     .map((item) => ({ item, again: answered.get(draftKey(item))!.reviewed, lastAt: answered.get(draftKey(item))!.lastAt }));
   const { item, again } = forms.sort((a, b) => Number(a.again) - Number(b.again) || Date.parse(a.lastAt) - Date.parse(b.lastAt))[0]!;
   return { item, again };
@@ -173,7 +182,8 @@ export function reviews(progress: Progress, now: Date): { ready: Review[]; next?
 export const reviewIds = (progress: Progress) => new Set(standings(progress).reviews.map((a) => a.id));
 
 /** True when answering this item now would be a review. */
-export const wouldBeReview = (progress: Progress, item: Item) => countsAsReview(standings(progress).snippets.get(item.snippet), item);
+export const wouldBeReview = (progress: Progress, item: Item, asReview: boolean) =>
+  countsAsReview(standings(progress).snippets.get(item.snippet), item, asReview);
 
 /** An attempt that was submitted but still has written answers to rate. */
 export const unfinished = (progress: Progress) =>

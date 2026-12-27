@@ -140,6 +140,8 @@ test("a review can be brought up right away, again and again", async ({ page }) 
   await answer(page, snippet.followUp.question, true);
   await page.getByRole("button", { name: "Review another now" }).click();
   await expect(page.locator(".eyebrow")).toContainText("review");
+  await answer(page, snippet.questions[0].deeper, true); // It hasn't been tried before.
+  await page.getByRole("button", { name: "Review another now" }).click();
   await page.clock.setFixedTime(new Date(2027, 0, 4, 21));
   await answer(page, snippet.questions[0], true);
   await expect(page.getByRole("button", { name: "See how the round went" })).toHaveCount(0);
