@@ -107,13 +107,18 @@ describe("progress", () => {
   test("a round covers every snippet once, and the code comes back only after five other questions", () => {
     let progress = emptyProgress();
     const seen: Item[] = [];
+    const finished: number[] = [];
     for (let item = currentRound(progress, 2)?.next; item; item = currentRound(progress, 2)?.next) {
       expect(finishedRound(progress, item)).toBeUndefined();
       seen.push(item);
       progress = withAttempts(...progress.attempts, attempt(item, 4, true));
-      expect(finishedRound(progress, item)).toBe(seen.length % 8 === 0 ? seen.length / 8 : undefined);
+      const number = finishedRound(progress, item);
+      expect(number !== undefined).toBe(seen.length % 8 === 0);
+      if (number) finished.push(number);
     }
-    expect(seen).toHaveLength(48);
+    // The first round of every set comes before any code returns.
+    expect(finished).toEqual([1, 4, 7, 10, 2, 3, 5, 6, 8, 9, 11, 12]);
+    expect(seen).toHaveLength(96);
     seen.forEach((item, i) => {
       const before = seen.slice(0, i).findLastIndex((other) => other.snippet === item.snippet);
       if (before !== -1) expect(i - before).toBeGreaterThan(4);
@@ -202,6 +207,15 @@ test("new snippets are added as later rounds, so the first three rounds never ch
   rounds(2).slice(0, 3).forEach((round, i) => {
     expect(round.map((item) => item.snippet)).toEqual([...firstSet.slice(i * 3), ...firstSet.slice(0, i * 3)]);
   });
+});
+
+test("a round that was started is finished before new code comes up", () => {
+  const all = rounds(2);
+  const done = [0, 1, 2, 3].flatMap((i) => all[i]!).map((item) => attempt(item, 4, true));
+  expect(currentRound(withAttempts(...done), 2)!.number).toBe(7);
+  const started = withAttempts(...done, attempt(all[4]![0]!, 5, true));
+  expect(currentRound(started, 2)).toMatchObject({ number: 5, next: all[4]![1] });
+  expect(currentRound(withAttempts(...started.attempts, ...all[4]!.slice(1).map((item) => attempt(item, 5, true))), 2)!.number).toBe(7);
 });
 
 describe("progress saved before the switch to one question at a time", () => {
