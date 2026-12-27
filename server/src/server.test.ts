@@ -226,6 +226,19 @@ describe("reading open flags", () => {
     ] });
   });
 
+  test("lists the owner's ratings of questions, without those taken back", async () => {
+    const rating = (exerciseId: string, choice: string, at: string, more = {}) => ({ kind: "opinion", id: `${exerciseId}/main`, body: { exerciseId, part: "main", choice, note: "Why", at, ...more } });
+    const items = [rating("b", "drop", "2027-01-05T10:00:00Z"), rating("a", "unclear", "2027-01-04T10:00:00Z"), rating("c", "none", "2027-01-04T10:00:00Z")];
+    expect((await send({ since: 0, items, format: 2 }, undefined, {}, "sync")).status).toBe(200);
+    const response = await send(undefined, "read key", { method: "GET" }, "ratings");
+    expect(await response.json()).toEqual({ ratings: [items[1]!.body, items[0]!.body] });
+    expect(await (await read("read key")).json()).toEqual({ flags: [] });
+    expect((await send(undefined, undefined, { method: "GET" }, "ratings")).status).toBe(401);
+    for (const wrong of [rating("d", "great", "2027-01-04T10:00:00Z"), rating("d", "good", "now"), { ...rating("d", "good", "2027-01-04T10:00:00Z"), id: "other" }]) {
+      expect((await send({ since: 0, items: [wrong], format: 2 }, undefined, {}, "sync")).status).toBe(400);
+    }
+  });
+
   test("the read key opens nothing else, and the passcode doesn't open the flags", async () => {
     expect((await send({ since: 0, items: [] }, "read key", {}, "sync")).status).toBe(401);
     expect((await send(asked, "read key")).status).toBe(401);

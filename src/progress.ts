@@ -1,6 +1,7 @@
 import { type ExerciseType, findItem, followUpOf, type Item, ITEMS, type PartName, rounds, TYPES } from "./content";
 import type { AiReply, Exchange } from "./feedback";
 import { type Answer, mark, type Verdict } from "./marking";
+import { isAboutOldWording, isOut, type Opinion } from "./opinions";
 
 /** Who decided a rating. The learner can overrule the AI. */
 export type RatedBy = "app" | "self" | "ai";
@@ -40,8 +41,10 @@ export interface Progress {
   flags: Flag[];
   /** The ids of flags that were removed, so that other devices remove them too. */
   removedFlags?: string[];
-  /** What the server had at the last sync. Missing until this device has synced. */
-  sync?: { person: string; rev: number; at: string; confirmed: Record<string, string> };
+  /** What the learner thinks of the questions, one per question. */
+  opinions?: Opinion[];
+  /** What the server had at the last sync. Missing until this device has synced. `format` is the SYNC_FORMAT it was synced in. */
+  sync?: { person: string; rev: number; at: string; confirmed: Record<string, string>; format?: number };
 }
 
 export const emptyProgress = (): Progress => ({ version: 1, level: null, attempts: [], drafts: {}, flags: [] });
@@ -93,6 +96,9 @@ interface Standing {
   answered: Map<string, { lastAt: string; reviewed: boolean }>;
 }
 
+/** True when the answer was given before the question was reworded. The question then counts as new. */
+const isStale = (attempt: Attempt) => isAboutOldWording(`${attempt.exerciseId}/${attempt.part}`, attempt.submittedAt);
+
 /**
  * Answering an item is a review when its snippet has no open mistake, and the item is a follow-up, was answered before,
  * or was opened as a review.
@@ -111,10 +117,10 @@ function standings(progress: Progress) {
     const item = itemOf(attempt);
     if (!item) continue;
     const now: Standing = snippets.get(item.snippet) ?? { lastAt: "", known: false, answered: new Map() };
-    const review = countsAsReview(now, item, attempt.review);
+    const review = attempt.review ?? countsAsReview(now, item);
     if (review) reviews.push(attempt);
     now.lastAt = attempt.submittedAt;
-    now.answered.set(draftKey(item), { lastAt: attempt.submittedAt, reviewed: review || (now.answered.get(draftKey(item))?.reviewed ?? false) });
+    if (!isStale(attempt)) now.answered.set(draftKey(item), { lastAt: attempt.submittedAt, reviewed: review || (now.answered.get(draftKey(item))?.reviewed ?? false) });
     if (isRated(attempt, item) && (item.kind !== "deeper" || review)) {
       now.known = true;
       if (overall(attempt) !== "correct") now.missedAt = attempt.submittedAt;
@@ -122,6 +128,8 @@ function standings(progress: Progress) {
     }
     snippets.set(item.snippet, now);
   }
+  // Without its follow-up, a mistake can't be cleared, so the snippet comes back for review instead.
+  for (const [snippet, standing] of snippets) if (isOut(progress, followUpOf(snippet))) delete standing.missedAt;
   return { snippets, reviews };
 }
 
@@ -140,18 +148,18 @@ export interface Review { snippet: string; item: Item; dueOn: Date }
 /**
  * The question to review next about a snippet: its follow-up if that is still new, then the "Go deeper" questions that
  * are still new and whose main question has been answered, then whatever hasn't been reviewed yet, then the one reviewed
- * longest ago. Archived questions don't come back, because newer ones replaced them.
+ * longest ago. Archived questions don't come back, because newer ones replaced them. Neither do questions that the learner
+ * rated unclear or dropped, so there may be nothing left to review.
  */
-function nextForm(snippet: string, { answered }: Standing): { item: Item; again: boolean } {
-  const followUp = followUpOf(snippet);
-  if (!answered.has(draftKey(followUp))) return { item: followUp, again: false };
-  const items = ITEMS.filter((item) => item.snippet === snippet && item.kind !== "archived");
+function nextForm(progress: Progress, snippet: string, { answered }: Standing): { item: Item; again: boolean } | undefined {
+  const items = ITEMS.filter((item) => item.snippet === snippet && item.kind !== "archived" && !isOut(progress, item));
+  const followUp = items.find((item) => item.kind === "followUp");
+  if (followUp && !answered.has(draftKey(followUp))) return { item: followUp, again: false };
   const newDeeper = items.find((item) => item.kind === "deeper" && !answered.has(draftKey(item)) && answered.has(draftKey(findItem(item.id, "main")!)));
   if (newDeeper) return { item: newDeeper, again: false };
   const forms = items.filter((item) => answered.has(draftKey(item)))
     .map((item) => ({ item, again: answered.get(draftKey(item))!.reviewed, lastAt: answered.get(draftKey(item))!.lastAt }));
-  const { item, again } = forms.sort((a, b) => Number(a.again) - Number(b.again) || Date.parse(a.lastAt) - Date.parse(b.lastAt))[0]!;
-  return { item, again };
+  return forms.sort((a, b) => Number(a.again) - Number(b.again) || Date.parse(a.lastAt) - Date.parse(b.lastAt))[0];
 }
 
 /**
@@ -165,7 +173,10 @@ export function reviews(progress: Progress, now: Date): { ready: Review[]; next?
   const today = daysAfter(now, 0);
   const queue = [...snippets]
     .filter(([, s]) => s.known && !s.missedAt)
-    .map(([snippet, s]) => ({ ...nextForm(snippet, s), snippet, lastAt: Date.parse(s.lastAt), dueOn: daysAfter(s.lastAt, REVIEW_AFTER_DAYS) }))
+    .flatMap(([snippet, s]) => {
+      const form = nextForm(progress, snippet, s);
+      return form ? [{ ...form, snippet, lastAt: Date.parse(s.lastAt), dueOn: daysAfter(s.lastAt, REVIEW_AFTER_DAYS) }] : [];
+    })
     .sort((a, b) => Number(a.again) - Number(b.again) || a.lastAt - b.lastAt)
     .map(({ snippet, item, dueOn }): Review => ({ snippet, item, dueOn }));
   const next = queue[0];
@@ -195,10 +206,14 @@ export const unfinished = (progress: Progress) =>
 export const latest = (progress: Progress, item: Item) =>
   progress.attempts.findLast((a) => a.exerciseId === item.id && a.part === item.part);
 
+/** True when the question still has to be asked: it has no answer in its current wording, and wasn't rated unclear or dropped. */
+export const isOpen = (progress: Progress, item: Item) =>
+  !isOut(progress, item) && !progress.attempts.some((a) => a.exerciseId === item.id && a.part === item.part && !isStale(a));
+
 /** The latest answer to a round's question, leaving out reviews, so that a finished round keeps its result. */
 export function roundAnswer(progress: Progress, item: Item) {
   const reviewed = reviewIds(progress);
-  return progress.attempts.findLast((a) => a.exerciseId === item.id && a.part === item.part && !reviewed.has(a.id));
+  return progress.attempts.findLast((a) => a.exerciseId === item.id && a.part === item.part && !reviewed.has(a.id) && !isStale(a));
 }
 
 export interface Round { number: number; items: Item[]; next: Item | undefined }
@@ -206,16 +221,16 @@ export interface Round { number: number; items: Item[]; next: Item | undefined }
 /** The round in progress, or the last one when every question at the level is done. */
 export function currentRound(progress: Progress, level: number): Round | undefined {
   const all = rounds(level);
-  const open = all.findIndex((round) => round.some((item) => !latest(progress, item)));
+  const open = all.findIndex((round) => round.some((item) => isOpen(progress, item)));
   const index = open === -1 ? all.length - 1 : open;
   const items = all[index];
-  return items && { number: index + 1, items, next: items.find((item) => !latest(progress, item)) };
+  return items && { number: index + 1, items, next: items.find((item) => isOpen(progress, item)) };
 }
 
-/** The number of the round this question belongs to, if every question in it has now been answered. */
+/** The number of the round this question belongs to, if every question in it has now been answered or taken out. */
 export function finishedRound(progress: Progress, item: Item): number | undefined {
   const index = rounds(item.level).findIndex((round) => round.includes(item));
-  const done = index !== -1 && rounds(item.level)[index]!.every((other) => latest(progress, other));
+  const done = index !== -1 && rounds(item.level)[index]!.every((other) => !isOpen(progress, other));
   return done ? index + 1 : undefined;
 }
 

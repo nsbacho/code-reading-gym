@@ -1,6 +1,6 @@
 {
   // The secrets AI_KEY and PASSCODE are set in the Cloudflare dashboard. Never write them here.
-  // READ_KEY is an optional secret for reading open flags. See "Flagged problems" in README.md.
+  // READ_KEY is an optional secret for reading open flags and question ratings. See "Flagged problems" in README.md.
   // PEOPLE is an optional secret with more people. See server/src/people.ts.
   "name": "code-reading-gym",
   "main": "server/src/index.ts",

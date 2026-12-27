@@ -145,3 +145,19 @@ test("removing a flag removes it on the other device", async ({ browser }) => {
   await comeBack(mac);
   await expect(mac.getByText("Unclear")).toHaveCount(0);
 });
+
+test("a rating reaches the other device", async ({ browser }) => {
+  const server = standIn();
+  const [mac, pad] = [await device(browser, server), await device(browser, server)];
+  await answerNext(mac);
+  await mac.getByRole("button", { name: "Drop", exact: true }).click();
+  await mac.getByLabel("Add a note (optional)").fill("Too easy");
+  await turnOn(mac);
+  await expect(mark(mac)).toHaveText("Synced");
+  await turnOn(pad);
+  await expect(mark(pad)).toHaveText("Synced");
+  await pad.goto("/#/past");
+  await expect(pad.getByText(/rated Drop$/)).toBeVisible();
+  await pad.getByRole("list").getByRole("link").click();
+  await expect(pad.getByLabel("Add a note (optional)")).toHaveValue("Too easy");
+});
