@@ -127,6 +127,33 @@ test("something answered correctly comes back for review a week later", async ({
   await expect(page.getByRole("link", { name: "Follow-ups" })).toContainText(/Next one .*12/);
 });
 
+test("a review can be brought up right away, again and again", async ({ page }) => {
+  await page.clock.setFixedTime(new Date(2027, 0, 4, 20));
+  const [snippet] = snippets;
+  await page.goto("/#/follow-ups");
+  await expect(page.getByRole("button", { name: "Review one now" })).toHaveCount(0);
+  await page.goto(`/#/do/${snippet.id}.${snippet.questions[0].id}/main`);
+  await answer(page, snippet.questions[0], true);
+  await page.goto("/#/follow-ups");
+  await noSidewaysScroll(page);
+  await page.getByRole("button", { name: "Review one now" }).click();
+  await answer(page, snippet.followUp.question, true);
+  await page.getByRole("button", { name: "Review another now" }).click();
+  await expect(page.locator(".eyebrow")).toContainText("review");
+  await page.clock.setFixedTime(new Date(2027, 0, 4, 20, 30)); // Reviews come back in the order they were answered.
+  await answer(page, snippet.questions[0].deeper, true); // It hasn't been tried before.
+  await page.getByRole("button", { name: "Review another now" }).click();
+  await page.clock.setFixedTime(new Date(2027, 0, 4, 21));
+  await answer(page, snippet.questions[0], true);
+  await expect(page.getByRole("button", { name: "See how the round went" })).toHaveCount(0);
+  await page.getByRole("button", { name: "Review another now" }).click();
+  await answer(page, snippet.followUp.question, false);
+  await expect(page.getByText(/This will come back as a follow-up .*5/)).toBeVisible();
+  await expect(page.getByRole("button", { name: "Review another now" })).toHaveCount(0);
+  await page.goto("/#/");
+  await expect(page.getByRole("link", { name: "Stats" })).toContainText("1 of 1 correct");
+});
+
 test("progress from the first version of the app is kept", async ({ page }) => {
   await page.clock.setFixedTime(new Date(2027, 0, 5, 7));
   const rating = (verdict: string, by: string) => ({ verdict, by, at: "2027-01-04T10:00:00.000Z" });
