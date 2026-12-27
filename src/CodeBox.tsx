@@ -1,5 +1,6 @@
 import { type KeyboardEvent, useRef } from "react";
 import { type Edit, indent, newLine, outdent } from "./indent";
+import { IconButton } from "./Icon";
 import { plain } from "./plain";
 
 interface Props { value: string; labelledBy: string; onChange: (text: string) => void }
@@ -41,9 +42,9 @@ export function CodeBox({ value, labelledBy, onChange }: Props) {
       <textarea {...plain} ref={box} className="mono" rows={8} wrap="off" aria-labelledby={labelledBy} aria-describedby="code-box-help"
         value={value} onChange={(e) => onChange(e.target.value)} onKeyDown={press} onBlur={() => { leaving.current = false; }} />
       <p className="tools">
-        <button type="button" {...stay} onClick={() => apply(indent)}>Indent</button>
-        <button type="button" {...stay} onClick={() => apply(outdent)}>Outdent</button>
-        <span id="code-box-help" className="state">Tab adds 4 spaces. To leave the box, press Esc, then Tab.</span>
+        <IconButton icon="indent" label="Indent" {...stay} onClick={() => apply(indent)} />
+        <IconButton icon="outdent" label="Outdent" {...stay} onClick={() => apply(outdent)} />
+        <span id="code-box-help" className="unseen">Tab adds 4 spaces. To leave the box, press Esc, then Tab.</span>
       </p>
     </div>
   );

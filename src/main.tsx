@@ -1,4 +1,5 @@
 import "@fontsource-variable/atkinson-hyperlegible-next";
+import "@fontsource-variable/inter";
 import "@fontsource-variable/jetbrains-mono";
 import "@fontsource/press-start-2p/latin.css";
 import { StrictMode } from "react";

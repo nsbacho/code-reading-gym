@@ -40,6 +40,7 @@ npm run test:app       # the app in a browser, at iPhone and iPad sizes
 | `src/progress.ts` | Rounds, follow-ups, reviews and stats. `REVIEW_AFTER_DAYS` and `REVIEWS_PER_DAY` set when reviews come up |
 | `src/merge.ts` | How progress from several devices is combined |
 | `src/App.tsx` | The screens |
+| `src/Icon.tsx` | The icons on the question pages, and how their names are shown |
 
 ## Sync
 

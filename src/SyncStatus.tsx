@@ -1,4 +1,5 @@
 import { SERVER } from "./feedback";
+import { Icon } from "./Icon";
 import { useSyncStatus } from "./useSync";
 
 const time = new Intl.DateTimeFormat(undefined, { hour: "numeric", minute: "2-digit" });
@@ -14,6 +15,14 @@ export function SyncMark({ full }: { full?: boolean }) {
   if (!SERVER || (state === "off" && !full)) return null;
   const text = { off: "Turn on sync", done: full && at ? `Synced ${when(at)}` : "Synced", working: "Syncing…", problem: "Not synced" }[state];
   return <a className={`sync-mark ${state}`} href="#/ai">{text}</a>;
+}
+
+/** The icon for the top of a question. */
+export function SyncIcon() {
+  const { state } = useSyncStatus();
+  if (!SERVER || state === "off") return null;
+  const [icon, text] = ({ done: ["synced", "Synced"], working: ["syncing", "Syncing…"], problem: ["unsynced", "Not synced"] } as const)[state];
+  return <a className={`sync-mark icon-button ${state}`} href="#/ai" data-name={text}><Icon name={icon} /><span className="unseen">{text}</span></a>;
 }
 
 /** The full story, for the settings. */
