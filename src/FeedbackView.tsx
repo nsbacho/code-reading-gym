@@ -94,7 +94,7 @@ export function AskBox({ asked, open, onAsk, onClose }: { asked: Exchange[]; ope
       ))}
       {open && (
         <form onSubmit={(e) => { e.preventDefault(); void send(); }}>
-          <textarea rows={2} autoFocus maxLength={MAX_ANSWER} aria-label={label} placeholder={label} readOnly={waiting} value={text} onChange={(e) => setText(e.target.value)} />
+          <textarea autoCapitalize="none" rows={2} autoFocus maxLength={MAX_ANSWER} aria-label={label} placeholder={label} readOnly={waiting} value={text} onChange={(e) => setText(e.target.value)} />
           {problem && <p className="note" role="alert">{problem}</p>}
           {waiting ? <p className="note" role="status">The AI is thinking…</p> : (
             <p className="row end">

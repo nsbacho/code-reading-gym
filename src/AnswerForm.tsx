@@ -76,7 +76,7 @@ export function AnswerForm({ answerKey: key, answer, labelledBy, extra, onChange
   }
   const code = answer.kind === "output";
   const box = (
-    <textarea {...(code ? plain : {})} className={code ? "mono" : undefined} rows={code ? 1 : 3} aria-labelledby={labelledBy}
+    <textarea autoCapitalize="none" {...(code ? plain : {})} className={code ? "mono" : undefined} rows={code ? 1 : 3} aria-labelledby={labelledBy}
       value={answer.text} onChange={(e) => onChange({ kind: answer.kind, text: e.target.value })} />
   );
   return code ? <span className="field">{box}{extra}</span> : box;
