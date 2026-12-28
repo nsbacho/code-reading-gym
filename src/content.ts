@@ -119,6 +119,13 @@ export const findItem = (id: string, part: PartName) => byKey.get(`${id}/${part}
 export const followUpOf = (snippet: string) => findItem(`${snippet}.follow-up`, "main")!;
 export const findSnippet = (id: string) => SNIPPETS.find((s) => s.id === id);
 
+const LOOKS = ["New code", "Second look", "Third look"];
+/** What the learner sees in place of a round number: how many times the code has come up, counting this question. */
+export function lookOf(item: Item): string {
+  const index = findSnippet(item.snippet)!.questions.findIndex((q) => `${item.snippet}.${q.id}` === item.id);
+  return LOOKS[index] ?? `Look ${index + 1}`;
+}
+
 /** How many snippets take turns in the same rounds. Add snippets in whole sets, and never reorder or insert into earlier ones. */
 export const SET_SIZE = 8;
 
