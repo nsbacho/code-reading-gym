@@ -1,8 +1,8 @@
 import { describe, expect, test } from "vitest";
 import { chatText } from "./chat";
-import { findItem, followUpOf, type Item, ITEMS, type Question, rounds, SNIPPETS } from "./content";
+import { findItem, followUpOf, type Item, ITEMS, lookOf, type Question, rounds, SNIPPETS } from "./content";
 import { type Answer, caseIsRight, emptyAnswer, isIncomplete, mark, sameValue } from "./marking";
-import { type Attempt, currentRound, emptyProgress, finishedRound, isRated, latest, mistakes, overall, type Progress, results, reviewIds, reviews, roundAnswer, submit, unfinished } from "./progress";
+import { answeredSoFar, type Attempt, currentRound, emptyProgress, finishedRound, isRated, latest, mistakes, overall, type Progress, results, reviewIds, reviews, roundAnswer, submit, unfinished } from "./progress";
 
 const perfect = (q: Question): Answer => {
   const key = q.answer;
@@ -216,6 +216,12 @@ test("a round that was started is finished before new code comes up", () => {
   const started = withAttempts(...done, attempt(all[4]![0]!, 5, true));
   expect(currentRound(started, 2)).toMatchObject({ number: 5, next: all[4]![1] });
   expect(currentRound(withAttempts(...started.attempts, ...all[4]!.slice(1).map((item) => attempt(item, 5, true))), 2)!.number).toBe(7);
+});
+
+test("a question is labeled by how often its code has come up, and the total counts each question once", () => {
+  expect(rounds(2).slice(0, 4).map((round) => [...new Set(round.map(lookOf))])).toEqual([["New code"], ["Second look"], ["Third look"], ["New code"]]);
+  const progress = withAttempts(attempt(first, 4, true), attempt(followUp, 5, true), attempt(first, 6, false));
+  expect(answeredSoFar(progress, 2)).toEqual({ done: 1, total: SNIPPETS.flatMap((s) => s.questions).length });
 });
 
 describe("progress saved before the switch to one question at a time", () => {

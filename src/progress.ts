@@ -244,6 +244,12 @@ export function finishedRound(progress: Progress, item: Item): number | undefine
   return done ? index + 1 : undefined;
 }
 
+/** How many of a level's practice questions are done. Reworded questions count as not answered yet, because they are asked again. */
+export function answeredSoFar(progress: Progress, level: number) {
+  const items = rounds(level).flat();
+  return { done: items.filter((item) => !isOpen(progress, item)).length, total: items.length };
+}
+
 /** How many practice questions were fully correct, in all and by type. The latest answer to each question counts, except reviews. */
 export function results(progress: Progress) {
   const answers = new Map<string, { type: ExerciseType; correct: boolean }>();

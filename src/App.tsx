@@ -4,15 +4,15 @@ import { chatText, describeAnswer, flagsText } from "./chat";
 import { Icon, IconButton, type IconName, IconNames, Titled } from "./Icon";
 import { clearHandled, removeFlags } from "./flags";
 import { CodePanel, Prose } from "./Code";
-import { findItem, findSnippet, type Item, LEVELS, type PartName, type Question, rounds, TYPES } from "./content";
+import { findItem, findSnippet, type Item, LEVELS, lookOf, type PartName, type Question, rounds, TYPES } from "./content";
 import {
   type AiReply, aiIsOn, askAboutCode, askAboutThinking, askForFeedback, MAX_ANSWER, MAX_EARLIER, readPasscode, savePasscode, SERVER,
 } from "./feedback";
 import { type AiState, AskBox, Badge, Feedback, Thinking } from "./FeedbackView";
 import { type Answer, emptyAnswer, isIncomplete, type Verdict } from "./marking";
 import {
-  type Attempt, currentRound, draftKey, finishedRound, isAllNew, isFollowUp, isOpen, isRated, itemOf, latest, mistakes, overall, type Progress, results, REVIEW_AFTER_DAYS, reviewIds,
-  type Review as DueReview, reviews, roundAnswer, submit, unfinished, wouldBeReview,
+  answeredSoFar, type Attempt, currentRound, draftKey, finishedRound, isAllNew, isFollowUp, isOpen, isRated, itemOf, latest, mistakes, overall, type Progress, results, REVIEW_AFTER_DAYS, reviewIds,
+  type Review as DueReview, type Round, reviews, roundAnswer, submit, unfinished, wouldBeReview,
 } from "./progress";
 import { feedbackPad, forgetFeedbackNotes, hasInk, moveNotes, questionPad, readNotes } from "./scratch";
 import { type Choice, isBackReworded, opinionOf, setOpinion } from "./opinions";
@@ -138,6 +138,13 @@ const onHomeScreen = () => matchMedia("(display-mode: standalone)").matches;
 
 const levelOf = (progress: Progress) => (progress.level !== null && LEVELS.includes(progress.level) ? progress.level : LEVELS[0]!);
 
+/** Where the learner is, such as "Second look, question 3 of 8". Round numbers aren't shown, because rounds don't come in number order. */
+const placeOf = ({ items, next }: Round) => (next ? `${lookOf(next)}, question ${items.indexOf(next) + 1} of ${items.length}` : "All done");
+const totalOf = (progress: Progress, level: number) => {
+  const { done, total } = answeredSoFar(progress, level);
+  return `${done} of ${total} questions answered`;
+};
+
 function Home({ progress }: ScreenProps) {
   const now = useNow();
   useEffect(() => { document.title = "Code Reading Gym"; }, []);
@@ -160,7 +167,7 @@ function Home({ progress }: ScreenProps) {
           </a>
           <a href="#/practice" className="main-choice">
             <strong>Practice</strong>
-            <span>{unfinished(progress) ? "1 answer to rate" : round.next ? `Question ${round.items.indexOf(round.next) + 1} of ${round.items.length}` : "All done"}</span>
+            <span>{unfinished(progress) ? "1 answer to rate" : placeOf(round)}</span>
           </a>
           <a href="#/stats">
             <strong>Stats</strong>
@@ -195,7 +202,8 @@ function PracticeStart({ progress, update }: ScreenProps) {
             <button key={l} type="button" aria-pressed={l === level} onClick={() => update((p) => ({ ...p, level: l, levelAt: new Date().toISOString() }))}>Level {l}</button>
           ))}</div>
         )}
-        <h2>Level {level}, round {round.number}</h2>
+        <h2>{placeOf(round)}</h2>
+        <p className="state">{totalOf(progress, level)}</p>
         <ol className="round">{round.items.map((e) => {
           const done = roundAnswer(progress, e);
           return (
@@ -207,8 +215,8 @@ function PracticeStart({ progress, update }: ScreenProps) {
           );
         })}</ol>
         {round.next
-          ? <button type="button" className="primary" onClick={() => go(doPath(round.next!))}>{round.next === round.items[0] && !round.items.some((e) => roundAnswer(progress, e)) ? "Start the round" : "Next question"}</button>
-          : <><p>You've answered every level {level} question.</p><button type="button" className="primary" onClick={() => go(`/round/${level}/${round.number}`)}>See how the round went</button></>}
+          ? <button type="button" className="primary" onClick={() => go(doPath(round.next!))}>{round.next === round.items[0] && !round.items.some((e) => roundAnswer(progress, e)) ? "Start" : "Next question"}</button>
+          : <><p>You've answered every level {level} question.</p><button type="button" className="primary" onClick={() => go(`/round/${level}/${round.number}`)}>See your last results</button></>}
       </section>
     </Page>
   );
@@ -350,7 +358,7 @@ function Review({ progress, update, attempt, item }: ScreenProps & { attempt: At
   const { ready: [nextReview], next: anyReview } = reviews(progress, now);
   const next = currentRound(progress, item.level)?.next;
   const left = item.questions.filter((q) => !attempt.ratings[q.id]).length;
-  const onward: [label: string, path: string] = finished ? ["See how the round went", `/round/${item.level}/${finished}`]
+  const onward: [label: string, path: string] = finished ? ["See your results", `/round/${item.level}/${finished}`]
     : (isReview || isFollowUp(item)) && nextDue ? ["Next follow-up", doPath(nextDue.followUp)]
     : (isReview || isFollowUp(item)) && nextReview ? ["Next review", reviewPath(nextReview.item)]
     : next ? ["Next question", doPath(next)]
@@ -543,16 +551,20 @@ function FlagForm({ update, item, onDone }: { update: Update; item: Item; onDone
 
 function RoundSummary({ progress, update, level, number }: ScreenProps & { level: number; number: number }) {
   const items = rounds(level)[number - 1];
-  if (!items) return <Page title="Round not found"><p>Go back to the start to continue.</p></Page>;
+  if (!items) return <Page title="Results not found"><p>Go back to the start to continue.</p></Page>;
   const results = items.map((item) => ({ item, attempt: roundAnswer(progress, item) }));
   const right = results.filter((r) => r.attempt && isRated(r.attempt, r.item) && overall(r.attempt) === "correct").length;
   const ready = right * 4 >= items.length * 3;
   const following = currentRound(progress, level);
-  const newCode = following?.next && isAllNew(progress, following.items);
+  const look = following?.next && lookOf(following.next);
+  const upNext = !look ? `There is nothing above level ${level} yet.`
+    : isAllNew(progress, following.items) ? "Next comes new code."
+    : look !== "New code" ? `Next comes a ${look.toLowerCase()}: different questions about code you've seen, some of it changed.`
+    : "Next come the questions you have left.";
   const higher = LEVELS.find((l) => l > level);
   const moveTo = (l: number) => { update((p) => ({ ...p, level: l, levelAt: new Date().toISOString() })); go("/practice"); };
   return (
-    <Page title={`${right} of ${items.length} correct`} eyebrow={`Level ${level}, round ${number}`}>
+    <Page title={`${right} of ${items.length} correct`} eyebrow={lookOf(items[0]!)}>
       <ol className="round">{results.map(({ item, attempt }) => (
         <li key={item.id}>
           {attempt ? <a href={`#/review/${attempt.id}`}>{TYPES[item.type]}</a> : <span>{TYPES[item.type]}</span>}
@@ -560,7 +572,7 @@ function RoundSummary({ progress, update, level, number }: ScreenProps & { level
         </li>
       ))}</ol>
       {higher === undefined
-        ? <p>{newCode ? "The next round starts on new code." : following?.next ? "The next round asks different questions, some about changed versions of this code." : `There is nothing above level ${level} yet.`} Follow-ups for anything you missed come back from the next day.</p>
+        ? <p>{totalOf(progress, level)}. {upNext} Follow-ups for anything you missed come back from the next day.</p>
         : <><p>{ready ? `You look ready for level ${higher}.` : `Consider staying at level ${level} until your follow-ups are clear.`}</p>
           <p className="actions">
             <button type="button" className={ready ? "primary" : undefined} onClick={() => moveTo(higher)}>Move up to level {higher}</button>

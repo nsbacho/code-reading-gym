@@ -45,7 +45,10 @@ test("every round, with the code coming back and changing", async ({ page }) => 
   const sets = Array.from({ length: snippets.length / 8 }, (_, set) => set);
   const order = [...sets.map((set) => [set, 0]), ...sets.flatMap((set) => [[set, 1], [set, 2]])] as [number, number][];
   for (const [round, [set, turn]] of order.entries()) {
-    await page.getByRole("button", { name: "Start the round" }).click();
+    const look = ["New code", "Second look", "Third look"][turn]!;
+    await expect(page.getByRole("heading", { name: `${look}, question 1 of 8` })).toBeVisible();
+    await expect(page.getByText(`${round * 8} of ${snippets.length * 3} questions answered`)).toBeVisible();
+    await page.getByRole("button", { name: "Start", exact: true }).click();
     for (let i = 0; i < 8; i++) {
       const snippet = snippets[set * 8 + (turn * 3 + i) % 8];
       const question = snippet.questions[turn];
@@ -55,10 +58,12 @@ test("every round, with the code coming back and changing", async ({ page }) => 
       for (const box of await page.locator(".code").all()) expect(await box.evaluate((b) => b.scrollWidth - b.clientWidth)).toBeLessThanOrEqual(0);
       await answer(page, question, i !== 2);
       await noSidewaysScroll(page);
-      await page.getByRole("button", { name: i === 7 ? "See how the round went" : "Next question" }).click();
+      await page.getByRole("button", { name: i === 7 ? "See your results" : "Next question" }).click();
     }
     await expect(page.getByRole("heading", { name: "7 of 8 correct" })).toBeVisible();
-    await expect(page.getByText("The next round starts on new code.")).toHaveCount(round < sets.length - 1 ? 1 : 0);
+    await expect(page.getByText("Next comes new code.")).toHaveCount(round < sets.length - 1 ? 1 : 0);
+    await expect(page.locator(".eyebrow")).toHaveText(look);
+    await expect(page.getByText(/\bround\b/i)).toHaveCount(0);
     await page.getByRole("button", { name: "Back to Practice" }).click();
   }
   await expect(page.getByText("You've answered every level 2 question.")).toBeVisible();
@@ -76,7 +81,7 @@ for (let set = 0; set < snippets.length / 8; set++) test(`every Go deeper questi
     for (const question of snippet.questions) {
       await page.goto(`/#/do/${snippet.id}.${question.id}/main`);
       await answer(page, question, true);
-      await expect(page.getByRole("button", { name: /Next question|See how the round went|Back to Practice/ })).toBeVisible();
+      await expect(page.getByRole("button", { name: /Next question|See your results|Back to Practice/ })).toBeVisible();
       await page.getByRole("button", { name: "Go deeper with this code" }).click();
       await answer(page, question.deeper, true);
       await noSidewaysScroll(page);
@@ -153,7 +158,7 @@ test("a review can be brought up right away, again and again", async ({ page }) 
   await page.getByRole("button", { name: "Review another now" }).click();
   await page.clock.setFixedTime(new Date(2027, 0, 4, 21));
   await answer(page, snippet.questions[0], true);
-  await expect(page.getByRole("button", { name: "See how the round went" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "See your results" })).toHaveCount(0);
   await page.getByRole("button", { name: "Review another now" }).click();
   await answer(page, snippet.followUp.question, false);
   await expect(page.getByText(/This will come back as a follow-up .*5/)).toBeVisible();
@@ -198,7 +203,7 @@ test("progress from the first version of the app is kept", async ({ page }) => {
   await page.goto("/#/follow-ups");
   await expect(page.getByRole("button", { name: "Try follow-up" })).toHaveCount(2);
   await page.goto("/#/practice");
-  await expect(page.getByRole("button", { name: "Start the round" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Start", exact: true })).toBeVisible();
   const after = await page.evaluate(() => JSON.parse(localStorage.getItem("code-reading-gym/progress")!));
   expect(after.attempts).toHaveLength(2);
   expect(after.attempts[0]).toEqual(saved.attempts[0]);
@@ -338,7 +343,7 @@ test("the app opens with no connection", async ({ page, context }) => {
   // Every alphabet's file includes the space, which is what check() tests by default, so name some letters.
   await expect.poll(() => page.evaluate(() => document.fonts.check('16px "Inter Variable"', "Practice"))).toBe(true);
   await page.getByRole("link", { name: "Practice" }).click();
-  await page.getByRole("button", { name: "Start the round" }).click();
+  await page.getByRole("button", { name: "Start", exact: true }).click();
   await expect(page.getByRole("heading", { level: 1, name: snippets[0].title })).toBeVisible();
   expect(await page.evaluate(() => document.fonts.check('16px "JetBrains Mono Variable"'))).toBe(true);
 });
