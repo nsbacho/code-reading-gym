@@ -205,6 +205,14 @@ th { text-align: left; font-weight: 600; padding: .25rem .5rem; }
   .split { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: clamp(2rem, 4.7vw, 3.5rem); align-items: start; }
   .reading { position: sticky; top: 1rem; max-height: calc(100dvh - 2rem); overflow-y: auto; }
 }
+/* In landscape, the scratch pad goes under the answer. The code keeps the left side to itself. */
+@media (min-width: 56rem) and (orientation: landscape) {
+  .answering { grid-template-rows: auto 1fr; row-gap: 0; }
+  .answering .reading { display: contents; }
+  .answering .snippet { grid-area: 1 / 1 / span 2; min-width: 0; position: sticky; top: 1rem; max-height: calc(100dvh - 2rem); overflow-y: auto; }
+  .answering .answers { grid-area: 1 / 2; }
+  .answering .scratch { grid-area: 2 / 2; min-width: 0; margin-top: 1.25rem; }
+}
 
 /* Icons, which take the place of most words on questions and their feedback. */
 .unseen { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
