@@ -99,18 +99,22 @@ export function App() {
   );
 }
 
+/** The metal sheet behind a page. */
+const Plate = () => <div className="plate" aria-hidden="true" />;
+
 const HomeButton = () => <a className="icon-button" href="#/" aria-label="Home" data-name="Home"><Icon name="home" /></a>;
 
 function Page({ title, eyebrow, children }: { title: string; eyebrow?: string; children: ReactNode }) {
   useEffect(() => { document.title = `${title} · Code Reading Gym`; }, [title]);
   return (
-    <main>
+    <main className="page">
+      <Plate />
       <header>
         <HomeButton />
         <div>{eyebrow && <p className="eyebrow">{eyebrow}</p>}<h1>{title}</h1></div>
         <SyncIcon />
       </header>
-      {children}
+      <div className="body">{children}</div>
     </main>
   );
 }
@@ -120,7 +124,8 @@ function QuestionPage({ title, eyebrow, flags, children }: { title: string; eyeb
   useEffect(() => { document.title = `${title} · Code Reading Gym`; }, [title]);
   const [flagging, setFlagging] = useState<"no" | "open" | "saved">("no");
   return (
-    <main className="wide">
+    <main className="page wide">
+      <Plate />
       <header>
         <HomeButton />
         <div><p className="eyebrow unseen">{eyebrow}</p><h1>{title}</h1></div>

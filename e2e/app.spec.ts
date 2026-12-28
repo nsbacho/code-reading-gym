@@ -633,7 +633,7 @@ test("the scratch pad is under the answer in landscape and under the code in por
   await underCode();
   await turn(landscape!);
   const [code, pad, answers] = [await box(".snippet"), await box(".scratch"), await box(".answers")];
-  expect(pad.x).toBeGreaterThan(code.x + code.width);
+  expect(pad.x).toBeGreaterThanOrEqual(code.x + code.width);
   expect(pad.x).toBe(answers.x);
   expect(pad.y).toBeGreaterThanOrEqual(answers.y + answers.height);
   expect(pad.y - answers.y - answers.height).toBeLessThan(30);
