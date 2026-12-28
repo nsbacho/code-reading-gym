@@ -611,6 +611,35 @@ test("scratch pad notes follow the question to its feedback, and are then cleare
   await expect(page.locator("canvas")).toHaveCount(0);
 });
 
+test("the scratch pad is under the answer in landscape and under the code in portrait, and turning the device keeps it", async ({ page, isMobile }) => {
+  const [landscape, portrait] = isMobile ? [[932, 430], [430, 932]] : [[1194, 834], [834, 1194]];
+  const turn = ([width, height]: number[]) => page.setViewportSize({ width: width!, height: height! });
+  const box = async (selector: string) => (await page.locator(selector).boundingBox())!;
+  await turn(portrait!);
+  await page.goto(chain);
+  await page.getByRole("button", { name: "Scratch pad" }).click();
+  await pencil(page, "pen");
+  await page.getByRole("button", { name: "Eraser" }).click();
+  const underCode = async () => {
+    const [code, pad, answers] = [await box(".snippet"), await box(".scratch"), await box(".answers")];
+    expect(pad.y).toBeGreaterThanOrEqual(code.y + code.height);
+    expect(answers.y).toBeGreaterThanOrEqual(pad.y + pad.height);
+  };
+  await underCode();
+  await turn(landscape!);
+  const [code, pad, answers] = [await box(".snippet"), await box(".scratch"), await box(".answers")];
+  expect(pad.x).toBeGreaterThan(code.x + code.width);
+  expect(pad.x).toBe(answers.x);
+  expect(pad.y).toBeGreaterThanOrEqual(answers.y + answers.height);
+  expect(pad.y - answers.y - answers.height).toBeLessThan(30);
+  await noSidewaysScroll(page);
+  expect(await inked(page)).toBe(true);
+  await expect(page.getByRole("button", { name: "Eraser" })).toHaveAttribute("aria-pressed", "true");
+  await turn(portrait!);
+  await underCode();
+  expect(await inked(page)).toBe(true);
+});
+
 test("the home screen fits without scrolling, and Stats counts each question once", async ({ page, isMobile }) => {
   const [first, second] = snippets;
   for (const [snippet, right] of [[first, false], [first, true], [second, true]] as const) {

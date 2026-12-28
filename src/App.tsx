@@ -270,7 +270,7 @@ function Practice({ progress, update, item, asReview }: ScreenProps & { item: It
   const think = (id: string, text: string) => update((p) => ({ ...p, thoughts: { ...p.thoughts, [key]: { ...p.thoughts?.[key], [id]: text } } }));
   return (
     <QuestionPage title={titleOf(item, review)} eyebrow={eyebrow(item, review)} flags={{ update, item }}>
-      <Split item={item} pad={questionPad(key)} note={reworded ? "You rated this question unclear, so it has been reworded." : seenBefore ? "You've seen similar code before. Something is different this time." : undefined}>
+      <Split item={item} pad={questionPad(key)} answering note={reworded ? "You rated this question unclear, so it has been reworded." : seenBefore ? "You've seen similar code before. Something is different this time." : undefined}>
         {elsewhere && <p className="tip" role="status">You've already answered this question on another device. <a href={`#/review/${elsewhere.id}`}>See that answer</a> or <a href="#/practice">go to the next question</a>.</p>}
         <form onSubmit={(e) => { e.preventDefault(); if (blank && !asking) setAsking(true); else send(); }}>
           <ol className="questions">{item.questions.map((q, i) => {
@@ -308,12 +308,15 @@ function Practice({ progress, update, item, asReview }: ScreenProps & { item: It
   );
 }
 
-const Split = ({ item, note, pad, children }: { item: Item; note?: string; pad?: string; children: ReactNode }) => (
-  <div className="split">
+/** While answering in landscape, the styles move the scratch pad under the answer. It stays one element, so turning the device keeps it as it was. */
+const Split = ({ item, note, pad, answering, children }: { item: Item; note?: string; pad?: string; answering?: boolean; children: ReactNode }) => (
+  <div className={answering ? "split answering" : "split"}>
     <div className="reading">
-      {note && <p className="tip">{note}</p>}
-      {item.intro && <p className="intro"><Prose>{item.intro}</Prose></p>}
-      <CodePanel item={item} />
+      <div className="snippet">
+        {note && <p className="tip">{note}</p>}
+        {item.intro && <p className="intro"><Prose>{item.intro}</Prose></p>}
+        <CodePanel item={item} />
+      </div>
       {pad && <ScratchPad key={pad} pad={pad} />}
     </div>
     <div className="answers">{children}</div>
