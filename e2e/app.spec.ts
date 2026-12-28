@@ -658,6 +658,7 @@ test("the home screen fits without scrolling, and Stats counts each question onc
     await noSidewaysScroll(page);
     expect(await page.evaluate(() => document.documentElement.scrollHeight - innerHeight)).toBeLessThanOrEqual(0);
   }
+  await expect(page.getByRole("heading", { level: 1, name: "Code Reading Gym" })).toBeVisible();
   await expect(page.getByRole("link", { name: "Stats" })).toContainText("2 of 2 correct");
   await page.getByRole("link", { name: "Stats" }).click();
   await expect(page.locator(".score")).toHaveText("2 of 2 correct so far");

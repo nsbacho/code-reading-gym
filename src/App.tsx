@@ -1,6 +1,7 @@
 import { type ReactNode, useCallback, useEffect, useRef, useState } from "react";
 import { AnswerForm, isOneLine } from "./AnswerForm";
 import { chatText, describeAnswer, flagsText } from "./chat";
+import { HomeTitle } from "./HomeTitle";
 import { Icon, IconButton, type IconName, IconNames, Titled } from "./Icon";
 import { clearHandled, removeFlags } from "./flags";
 import { CodePanel, Prose } from "./Code";
@@ -156,24 +157,28 @@ function Home({ progress }: ScreenProps) {
   const answered = results(progress);
   return (
     <main className="home">
-      <h1>Code Reading Gym</h1>
       <div className="middle">
-        <nav aria-label="Main">
-          <a href="#/follow-ups">
-            <strong>Follow-ups</strong>
-            {due > 0 ? <span className="ready">{due} ready</span>
-              : review.ready.length > 0 ? <span className="ready">{review.ready.length} to review</span>
-              : <span>{nextOn ? `Next one ${day.format(nextOn)}` : "None yet"}</span>}
-          </a>
-          <a href="#/practice" className="main-choice">
-            <strong>Practice</strong>
-            <span>{unfinished(progress) ? "1 answer to rate" : placeOf(round)}</span>
-          </a>
-          <a href="#/stats">
-            <strong>Stats</strong>
-            <span>{answered.total > 0 ? `${answered.right} of ${answered.total} correct` : "No answers yet"}</span>
-          </a>
-        </nav>
+        <div className="panel">
+          <div className="metal">
+            <HomeTitle />
+            <nav aria-label="Main">
+              <a href="#/follow-ups">
+                <strong>Follow-ups</strong>
+                {due > 0 ? <span>{due} ready</span>
+                  : review.ready.length > 0 ? <span>{review.ready.length} to review</span>
+                  : <span>{nextOn ? `Next one ${day.format(nextOn)}` : "None yet"}</span>}
+              </a>
+              <a href="#/practice" className="main-choice">
+                <strong>Practice</strong>
+                <span>{unfinished(progress) ? "1 answer to rate" : placeOf(round)}</span>
+              </a>
+              <a href="#/stats">
+                <strong>Stats</strong>
+                <span>{answered.total > 0 ? `${answered.right} of ${answered.total} correct` : "No answers yet"}</span>
+              </a>
+            </nav>
+          </div>
+        </div>
         {onAppleTouch() && !onHomeScreen() && (
           <p className="tip"><strong>Add this to your Home Screen before you start.</strong> Tap Share, then Add to Home Screen. Safari can delete progress after a week without a visit, and the Home Screen app keeps its own progress unless both are syncing.</p>
         )}
