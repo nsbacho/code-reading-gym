@@ -237,6 +237,7 @@ test("copying for a chat, and flagging a problem", async ({ page, context }) => 
   await expect(page.getByRole("button", { name: "Flag a problem" })).toHaveCount(0);
   await page.goto("/#/do/trim-ends.two-letters/main");
   await page.getByRole("button", { name: "Flag a problem" }).click();
+  await expect(page.getByLabel("What's wrong or confusing?")).toHaveAttribute("autocapitalize", "none");
   await page.getByLabel("What's wrong or confusing?").fill("Unclear prompt");
   await page.getByRole("button", { name: "Save flag" }).click();
   await page.goto("/#/flags");
@@ -255,6 +256,7 @@ test("rating a question takes one tap, and a dropped one doesn't come back", asy
   const button = (name: string) => rating.getByRole("button", { name, exact: true });
   await button("Unclear").click();
   await expect(rating.getByRole("status")).toHaveText("This question stays away until it has been reworded.");
+  await expect(rating.getByLabel("Add a note (optional)")).toHaveAttribute("autocapitalize", "none");
   await rating.getByLabel("Add a note (optional)").fill("Which array?");
   await noSidewaysScroll(page);
   await page.reload();
@@ -368,6 +370,7 @@ test("the AI checks a written answer, and the learner can overrule it", async ({
   });
   await turnOnAi(page);
   await page.goto(written);
+  await expect(page.getByRole("textbox")).toHaveAttribute("autocapitalize", "none");
   await page.getByRole("textbox").fill("It gives the average.");
   await page.getByRole("button", { name: "Check my answer" }).click();
   await expect(page.getByRole("heading", { name: "What to fix" })).toBeVisible();
@@ -463,6 +466,7 @@ test("the AI responds to the thinking behind a marked answer, without changing t
   await turnOnAi(page);
   await page.goto(chain);
   await page.getByRole("button", { name: "Explain your thinking" }).click();
+  await expect(page.getByLabel("Explain your thinking (optional)")).toHaveAttribute("autocapitalize", "none");
   await page.getByLabel("Explain your thinking (optional)").fill("12 is over 10, so the second one runs.");
   await page.reload();
   await expect(page.getByLabel("Explain your thinking (optional)")).toHaveValue("12 is over 10, so the second one runs.");
@@ -489,6 +493,7 @@ test("the learner can ask about the code, more than once", async ({ page }) => {
   await expect(page.locator(".badge")).toHaveText("Missed");
   await expect(page.getByRole("heading", { name: "Your thinking" })).toHaveCount(0);
   await page.getByRole("button", { name: "Ask about this" }).click();
+  await expect(page.getByLabel("What do you want to know about this code?")).toHaveAttribute("autocapitalize", "none");
   await page.getByLabel("What do you want to know about this code?").fill("Why isn't it 6?");
   await page.getByRole("button", { name: "Ask the AI" }).click();
   await expect(page.getByText("Reply 1 about")).toBeVisible();

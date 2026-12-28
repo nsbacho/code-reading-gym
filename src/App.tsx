@@ -295,7 +295,7 @@ function Practice({ progress, update, item, asReview }: ScreenProps & { item: It
                   )}
                 </div>
                 {explainShown && thinkButton && (
-                  <textarea rows={2} maxLength={MAX_ANSWER} autoFocus={explaining.includes(q.id)} aria-label="Explain your thinking (optional)" placeholder="Explain your thinking (optional)"
+                  <textarea autoCapitalize="none" rows={2} maxLength={MAX_ANSWER} autoFocus={explaining.includes(q.id)} aria-label="Explain your thinking (optional)" placeholder="Explain your thinking (optional)"
                     value={thought} onChange={(e) => { if (!explaining.includes(q.id)) setExplaining([...explaining, q.id]); think(q.id, e.target.value); }} />
                 )}
               </li>
@@ -432,7 +432,7 @@ function RateQuestion({ progress, update, item }: ScreenProps & { item: Item }) 
         <button key={choice} type="button" aria-pressed={opinion?.choice === choice} onClick={() => keep(opinion?.choice === choice ? "none" : choice, opinion?.note ?? "")}>{OPINIONS[choice].label}</button>
       ))}</div>
       <p className="state" role="status">{opinion && OPINIONS[opinion.choice].effect}</p>
-      {opinion && <textarea rows={1} maxLength={MAX_ANSWER} aria-label="Add a note (optional)" placeholder="Add a note (optional)" value={opinion.note} onChange={(e) => keep(opinion.choice, e.target.value)} />}
+      {opinion && <textarea autoCapitalize="none" rows={1} maxLength={MAX_ANSWER} aria-label="Add a note (optional)" placeholder="Add a note (optional)" value={opinion.note} onChange={(e) => keep(opinion.choice, e.target.value)} />}
     </fieldset>
   );
 }
@@ -543,7 +543,7 @@ function FlagForm({ update, item, onDone }: { update: Update; item: Item; onDone
   const label = "What's wrong or confusing?";
   return (
     <div className="flag">
-      <textarea rows={2} autoFocus aria-label={label} placeholder={label} value={note} onChange={(e) => setNote(e.target.value)} />
+      <textarea autoCapitalize="none" rows={2} autoFocus aria-label={label} placeholder={label} value={note} onChange={(e) => setNote(e.target.value)} />
       <p className="row end">
         <IconButton icon="cross" label="Cancel" onClick={() => onDone(false)} />
         <IconButton icon="check" label="Save flag" className="primary" onClick={keep} />
