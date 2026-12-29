@@ -665,3 +665,40 @@ test("the home screen fits without scrolling, and Stats counts each question onc
   await noSidewaysScroll(page);
   await expect(page.getByRole("link", { name: /Past answers/ })).toContainText("3");
 });
+
+test("Back returns to the previous page and never leaves the app", async ({ page }) => {
+  const back = page.getByRole("button", { name: "Back", exact: true });
+  const title = (name: string) => expect(page.getByRole("heading", { level: 1, name, exact: true })).toBeVisible();
+  await page.goto("/");
+  await expect(back).toHaveCount(0);
+  await page.getByRole("link", { name: "Stats" }).click();
+  await page.getByRole("link", { name: "Past answers" }).click();
+  await title("Past answers");
+  await page.reload();
+  await back.click();
+  await title("Stats");
+  await back.click();
+  await expect(page.locator(".home")).toBeVisible();
+
+  // Back from feedback skips the question that was just checked.
+  const [first, second] = snippets;
+  await page.getByRole("link", { name: "Practice" }).click();
+  await page.getByRole("button", { name: "Start", exact: true }).click();
+  await answer(page, first.questions[0], true);
+  await page.getByRole("button", { name: "Next question" }).click();
+  await title(second.title);
+  await back.click();
+  await expect(page.getByRole("heading", { name: "Takeaway" })).toBeVisible();
+  await title(first.title);
+  await back.click();
+  await title("Practice");
+  await back.click();
+  await expect(page.locator(".home")).toBeVisible();
+});
+
+test("Back goes home when the app was opened on another page", async ({ page }) => {
+  await page.goto("about:blank");
+  await page.goto("/#/stats");
+  await page.getByRole("button", { name: "Back", exact: true }).click();
+  await expect(page.locator(".home")).toBeVisible();
+});

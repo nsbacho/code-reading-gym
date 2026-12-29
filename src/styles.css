@@ -46,7 +46,7 @@ main {
   padding: max(.75rem, env(safe-area-inset-top)) max(1.25rem, env(safe-area-inset-right)) max(3rem, env(safe-area-inset-bottom)) max(1.25rem, env(safe-area-inset-left));
 }
 main > header { display: flex; align-items: center; gap: .25rem; }
-main > header div { position: relative; flex: 1; min-width: 0; }
+main > header div:not(.ways) { position: relative; flex: 1; min-width: 0; }
 h1, h2, h3, h4, p { margin: 0; }
 h1 { text-wrap: balance; }
 h2 { font-size: 1.125rem; line-height: 1.35; font-weight: 600; }
@@ -363,6 +363,18 @@ th { text-align: left; font-weight: 600; padding: .25rem .5rem; }
 .page button.primary { --edge: var(--blue-edge); --front: var(--blue-face); }
 .page button.primary:not(.icon-button) { --cut: .8rem; min-height: 3.25rem; font-size: 1.1875rem; }
 .page button:focus-visible { outline-offset: -4px; }
+
+/* Back and Home are two halves of one raised key. */
+.ways {
+  --cut: .7rem; position: relative; flex: none; display: flex; margin-right: .45rem; padding: 1.5px; background: var(--button-edge);
+  clip-path: polygon(var(--cut) 0, 100% 0, 100% calc(100% - var(--cut)), calc(100% - var(--cut)) 100%, 0 100%, 0 var(--cut));
+}
+.ways::before { content: ""; position: absolute; inset: 1.5px; background: var(--button-face); clip-path: inherit; }
+.ways > * { position: relative; border-radius: 0; }
+.ways > * + * { border-left: 1px solid var(--seam); box-shadow: inset 1px 0 var(--seam-edge); }
+.ways > :focus-visible { outline-offset: -4px; }
+.ways > .icon-button:active { background: light-dark(rgb(17 24 39 / .1), rgb(0 0 0 / .25)); }
+@media (hover: hover) { .ways > .icon-button:hover:not(:active) { background: light-dark(rgb(255 255 255 / .5), rgb(255 255 255 / .08)); } }
 
 /* Things to fill in or read are sunk into the sheet. */
 .code, .picture { box-shadow: var(--sunk); }
