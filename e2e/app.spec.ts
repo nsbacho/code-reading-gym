@@ -296,6 +296,17 @@ test("dropping a missed follow-up doesn't claim that it was answered correctly",
   await expect(page.getByText(/This will come back as a follow-up|That clears it|You still have it/)).toHaveCount(0);
 });
 
+test("an added first capital counts as correct, and the feedback says so", async ({ page }) => {
+  const note = page.getByText("You have a capital first letter where the exact answer has a lowercase one.");
+  const { expected } = find("word-change", "prints").answer;
+  await page.goto("/#/do/word-change.prints/main");
+  await page.getByRole("textbox").fill(expected[0].toUpperCase() + expected.slice(1));
+  await page.getByRole("button", { name: "Check my answer" }).click();
+  await expect(page.locator(".badge")).toHaveText("Correct");
+  await expect(note).toBeVisible();
+  await noSidewaysScroll(page);
+});
+
 test("the code can be brought back while reading the feedback", async ({ page, isMobile }) => {
   test.skip(!isMobile, "On a wide screen the code stays beside the question.");
   await page.goto("/#/do/shared-pairs.purpose/main");

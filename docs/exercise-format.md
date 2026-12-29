@@ -44,6 +44,7 @@ The app asks one question at a time. Snippets take turns in sets of eight, in fi
 | `trace` | `columns`, `rows` and `commonWrong`, a list of `rows` and `why` | The app |
 | `explain` | `model`, `lookFor` and `slips`, a list of `says` and `why` | The learner or an AI |
 
+- A capital first letter where the key has a lowercase one still counts as correct, with a note, because iPad handwriting can add it. If capitals are the point of a question, list the capitalized answer in `commonWrong`.
 - `canError: true` shows an Error button beside a `value` answer. Use it on some questions whose answer isn't an error too, so that the button doesn't give the answer away.
 - `throws` is the exact Java exception name.
 - `code: true` gives an `explain` answer a box for writing code. Use it when the answer is, or could be, Java.
