@@ -677,39 +677,62 @@ test("the home screen fits without scrolling, and Stats counts each question onc
   await expect(page.getByRole("link", { name: /Past answers/ })).toContainText("3");
 });
 
-test("Back returns to the previous page and never leaves the app", async ({ page }) => {
-  const back = page.getByRole("button", { name: "Back", exact: true });
+test("Back goes up one level, and is missing where it would only repeat Home", async ({ page }) => {
+  const header = page.locator("main > header");
+  const up = (name: string) => header.getByRole("link", { name: `Back to ${name}`, exact: true });
   const title = (name: string) => expect(page.getByRole("heading", { level: 1, name, exact: true })).toBeVisible();
-  await page.goto("/");
-  await expect(back).toHaveCount(0);
-  await page.getByRole("link", { name: "Stats" }).click();
-  await page.getByRole("link", { name: "Past answers" }).click();
-  await title("Past answers");
-  await page.reload();
-  await back.click();
-  await title("Stats");
-  await back.click();
-  await expect(page.locator(".home")).toBeVisible();
-
-  // Back from feedback skips the question that was just checked.
+  for (const [path, name] of [["practice", "Practice"], ["follow-ups", "Follow-ups"], ["stats", "Stats"], ["ai", "Sync and AI feedback"], ["round/2/1", "0 of 8 correct"]]) {
+    await page.goto(`/#/${path}`);
+    await title(name!);
+    await expect(header.getByRole("link", { name: "Home", exact: true })).toBeVisible();
+    await expect(header.getByRole("link", { name: /^Back/ })).toHaveCount(0);
+  }
   const [first, second] = snippets;
-  await page.getByRole("link", { name: "Practice" }).click();
+  await page.goto("/#/practice");
   await page.getByRole("button", { name: "Start", exact: true }).click();
+  await expect(up("Practice")).toBeVisible();
   await answer(page, first.questions[0], true);
   await page.getByRole("button", { name: "Next question" }).click();
   await title(second.title);
-  await back.click();
-  await expect(page.getByRole("heading", { name: "Takeaway" })).toBeVisible();
-  await title(first.title);
-  await back.click();
+  await up("Practice").click();
   await title("Practice");
-  await back.click();
-  await expect(page.locator(".home")).toBeVisible();
+
+  // An old answer goes back to the list that it was opened from, also after a reload.
+  await page.goto("/#/stats");
+  await page.getByRole("link", { name: "Past answers" }).click();
+  await page.getByRole("link", { name: first.title }).click();
+  await page.reload();
+  await title(first.title);
+  await up("Past answers").click();
+  await title("Past answers");
+  await up("Stats").click();
+  await title("Stats");
+  await page.goto("/#/round/2/1");
+  await page.locator(".round a").first().click();
+  await up("results").click();
+  await title("1 of 8 correct");
+  await page.goto("/#/flags");
+  await up("Stats").click();
+  await title("Stats");
 });
 
-test("Back goes home when the app was opened on another page", async ({ page }) => {
-  await page.goto("about:blank");
-  await page.goto("/#/stats");
-  await page.getByRole("button", { name: "Back", exact: true }).click();
-  await expect(page.locator(".home")).toBeVisible();
+test("Back from a follow-up or a review goes to Follow-ups", async ({ page }) => {
+  const id = snippets[0].id;
+  const back = page.locator("main > header").getByRole("link", { name: /^Back/ });
+  await page.goto(`/#/do/${id}.follow-up/main`);
+  await expect(back).toHaveAccessibleName("Back to Follow-ups");
+  await answer(page, snippets[0].followUp.question, false);
+  await expect(back).toHaveAccessibleName("Back to Follow-ups");
+  await back.click();
+  await expect(page.getByRole("heading", { level: 1, name: "Follow-ups" })).toBeVisible();
+
+  const other = snippets[1];
+  const question = other.questions[0];
+  await page.goto(`/#/do/${other.id}.${question.id}/main`);
+  await expect(back).toHaveAccessibleName("Back to Practice");
+  await answer(page, question, true);
+  await page.goto(`/#/do/${other.id}.${question.id}/main/review`);
+  await expect(back).toHaveAccessibleName("Back to Follow-ups");
+  await answer(page, question, true);
+  await expect(back).toHaveAccessibleName("Back to Follow-ups");
 });
