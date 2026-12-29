@@ -3,7 +3,7 @@ import { Prose } from "./Code";
 import type { Question } from "./content";
 import { type AiReply, type Exchange, MAX_ANSWER } from "./feedback";
 import { Icon, IconButton, type IconName, Titled } from "./Icon";
-import { type Answer, caseIsRight, filledRows, mark, traceRowIsRight, type Verdict } from "./marking";
+import { addsCapital, type Answer, CAPITAL_NOTE, caseIsRight, filledRows, mark, traceRowIsRight, type Verdict } from "./marking";
 import type { Rating } from "./progress";
 
 export const VERDICT_TEXT: Record<Verdict, string> = { correct: "Correct", partly: "Partly correct", missed: "Missed" };
@@ -135,7 +135,9 @@ export function Feedback({ question, answer, rating, ai, onRate }: Props) {
       </div>
     );
   }
-  const { note } = mark(key, answer);
+  const marked = mark(key, answer);
+  // An answer from before added capitals were forgiven keeps its old result, so it doesn't get the note.
+  const note = marked.verdict === "correct" && rating?.verdict !== "correct" ? undefined : marked.note;
   if (key.kind === "cases" && answer.kind === "cases") {
     return (
       <ul className="feedback case-results">
@@ -147,6 +149,7 @@ export function Feedback({ question, answer, rating, ai, onRate }: Props) {
               <code>{row.input}</code>
               <p className="result"><strong data-name={right ? "Correct" : "Missed"}><Icon name={right ? "check" : "cross"} /><span className="unseen">{right ? "Correct:" : "Missed."}</span></strong> {!right && <span className="unseen">The answer is </span>}{row.throws ? <>an error, <code>{row.throws}</code></> : <code>{row.expected}</code>}
                 {!right && <span className="entered">You answered {entered?.error ? "error" : entered?.text.trim() ? <code>{entered.text}</code> : "nothing"}</span>}</p>
+              {right && row.expected !== undefined && addsCapital(entered!.text, row.expected) && <p className="note">{CAPITAL_NOTE}</p>}
               <p>{row.why}</p>
             </li>
           );

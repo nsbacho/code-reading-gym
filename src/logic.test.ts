@@ -1,7 +1,7 @@
 import { describe, expect, test } from "vitest";
 import { chatText } from "./chat";
 import { findItem, followUpOf, type Item, ITEMS, lookOf, type Question, rounds, SNIPPETS } from "./content";
-import { type Answer, caseIsRight, emptyAnswer, isIncomplete, mark, sameValue } from "./marking";
+import { type Answer, CAPITAL_NOTE, caseIsRight, emptyAnswer, isIncomplete, mark, sameValue } from "./marking";
 import { answeredSoFar, type Attempt, currentRound, emptyProgress, finishedRound, isRated, latest, mistakes, overall, type Progress, results, reviewIds, reviews, roundAnswer, submit, unfinished } from "./progress";
 
 const perfect = (q: Question): Answer => {
@@ -73,6 +73,26 @@ describe("comparing values", () => {
     expect(caseIsRight(row, { text: "error", error: false })).toBe(true);
     expect(caseIsRight(row, { text: "0", error: false })).toBe(false);
     expect(caseIsRight({ expected: "0" }, { text: "0", error: true })).toBe(false);
+  });
+  test("an added first capital counts as correct, with a note", () => {
+    const right = { verdict: "correct", note: CAPITAL_NOTE };
+    const value = { kind: "value" as const, expected: '"ell"', commonWrong: [{ text: "hell", why: "Too long." }] };
+    const say = (text: string) => mark(value, { kind: "value", text, error: false });
+    expect(say("Ell")).toEqual(right);
+    expect(say("“Ell”")).toEqual(right);
+    expect(say("ell")).toEqual({ verdict: "correct" });
+    expect(say("ELL").verdict).toBe("missed");
+    expect(say("eLl").verdict).toBe("missed");
+    expect(say("Hell")).toEqual({ verdict: "missed", note: "Too long." });
+    expect(mark({ ...value, expected: "true", commonWrong: [] }, { kind: "value", text: "True", error: false })).toEqual(right);
+    expect(mark({ ...value, expected: "Ell", commonWrong: [] }, { kind: "value", text: "ell", error: false }).verdict).toBe("missed");
+    expect(mark({ kind: "output", expected: "cat\ndog", commonWrong: [] }, { kind: "output", text: "Cat\ndog" })).toEqual(right);
+    expect(mark({ kind: "trace", columns: ["i", "s"], rows: [["0", "a"], ["1", "ab"]], commonWrong: [] }, { kind: "trace", rows: [["0", "A"], ["1", "Ab"]] })).toEqual(right);
+    expect(caseIsRight({ expected: "cat" }, { text: "Cat", error: false })).toBe(true);
+  });
+  test("a listed mistake about capitals is still a mistake", () => {
+    const key = { kind: "value" as const, expected: "cat", commonWrong: [{ text: "Cat", why: "It stays lowercase." }] };
+    expect(mark(key, { kind: "value", text: "Cat", error: false })).toEqual({ verdict: "missed", note: "It stays lowercase." });
   });
   test("output needs exact spacing, but close answers are partly right", () => {
     const key = { kind: "output" as const, expected: "4 4", commonWrong: [] };
