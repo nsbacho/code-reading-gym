@@ -364,7 +364,7 @@ th { text-align: left; font-weight: 600; padding: .25rem .5rem; }
 .page button.primary:not(.icon-button) { --cut: .8rem; min-height: 3.25rem; font-size: 1.1875rem; }
 .page button:focus-visible { outline-offset: -4px; }
 
-/* Back and Home are two halves of one raised key. */
+/* Back and Home are two halves of one raised key. Home has it alone where there is no level to go back to. */
 .ways {
   --cut: .7rem; position: relative; flex: none; display: flex; margin-right: .45rem; padding: 1.5px; background: var(--button-edge);
   clip-path: polygon(var(--cut) 0, 100% 0, 100% calc(100% - var(--cut)), calc(100% - var(--cut)) 100%, 0 100%, 0 var(--cut));

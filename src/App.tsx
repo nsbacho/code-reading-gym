@@ -19,7 +19,6 @@ import { feedbackPad, forgetFeedbackNotes, hasInk, moveNotes, questionPad, readN
 import { type Choice, isBackReworded, opinionOf, setOpinion } from "./opinions";
 import { ScratchPad } from "./ScratchPad";
 import { load, save } from "./storage";
-import { goBack, swapTo } from "./steps";
 import { SyncIcon, SyncLine, SyncMark } from "./SyncStatus";
 import { SyncContext, useSync, useSyncStatus } from "./useSync";
 
@@ -27,6 +26,7 @@ type Update = (change: (progress: Progress) => Progress) => void;
 interface ScreenProps { progress: Progress; update: Update }
 
 const go = (path: string) => { location.hash = path; };
+const swapTo = (path: string) => location.replace(`#${path}`);
 const doPath = (item: Item) => `/do/${item.id}/${item.part}`;
 const reviewPath = (item: Item) => `${doPath(item)}/review`;
 const day = new Intl.DateTimeFormat(undefined, { weekday: "short", month: "short", day: "numeric" });
@@ -80,7 +80,7 @@ export function App() {
   const attempt = progress.attempts.find((a) => a.id === id);
   const answered = attempt && itemOf(attempt);
   if (item) content = <Practice key={id + extra} {...props} item={item} asReview={mode === "review"} />;
-  else if (screen === "review" && attempt && answered) content = <Review key={id} {...props} attempt={attempt} item={answered} />;
+  else if (screen === "review" && attempt && answered) content = <Review key={id} {...props} attempt={attempt} item={answered} from={extra} />;
   else if (screen === "round") content = <RoundSummary {...props} level={Number(id)} number={Number(extra)} />;
   else if (screen === "practice") content = <PracticeStart {...props} />;
   else if (screen === "follow-ups") content = <FollowUps {...props} />;
@@ -102,21 +102,30 @@ export function App() {
 /** The metal sheet behind a page. */
 const Plate = () => <div className="plate" aria-hidden="true" />;
 
-/** One metal key with two halves: back to the previous page, and home. */
-const BackAndHome = () => (
+/** The page one level up. Pages directly under Home have none, because their back button would only repeat Home. */
+type Up = [name: string, path: string];
+const PRACTICE: Up = ["Practice", "/practice"];
+const FOLLOW_UPS: Up = ["Follow-ups", "/follow-ups"];
+const STATS: Up = ["Stats", "/stats"];
+
+/** The list that an answer was opened from, as its link says: "past", or a level and a round such as "2-1". */
+const listOf = (from: string): Up | undefined => (from === "past" ? ["Past answers", "/past"] : /^\d+-\d+$/.test(from) ? ["results", `/round/${from.replace("-", "/")}`] : undefined);
+
+/** One metal key. It has two halves on pages with a level between them and Home. */
+const Ways = ({ up }: { up?: Up }) => (
   <div className="ways">
-    <IconButton icon="back" label="Back" onClick={goBack} />
+    {up && <a className="icon-button" href={`#${up[1]}`} aria-label={`Back to ${up[0]}`} data-name={`Back to ${up[0]}`}><Icon name="back" /></a>}
     <a className="icon-button" href="#/" aria-label="Home" data-name="Home"><Icon name="home" /></a>
   </div>
 );
 
-function Page({ title, eyebrow, children }: { title: string; eyebrow?: string; children: ReactNode }) {
+function Page({ title, eyebrow, up, children }: { title: string; eyebrow?: string; up?: Up; children: ReactNode }) {
   useEffect(() => { document.title = `${title} · Code Reading Gym`; }, [title]);
   return (
     <main className="page">
       <Plate />
       <header>
-        <BackAndHome />
+        <Ways up={up} />
         <div>{eyebrow && <p className="eyebrow">{eyebrow}</p>}<h1>{title}</h1></div>
         <SyncIcon />
       </header>
@@ -126,14 +135,14 @@ function Page({ title, eyebrow, children }: { title: string; eyebrow?: string; c
 }
 
 /** A question or its feedback. It is wider than the other pages, with icons in place of most words. */
-function QuestionPage({ title, eyebrow, flags, children }: { title: string; eyebrow: string; flags?: { update: Update; item: Item }; children: ReactNode }) {
+function QuestionPage({ title, eyebrow, up, flags, children }: { title: string; eyebrow: string; up: Up; flags?: { update: Update; item: Item }; children: ReactNode }) {
   useEffect(() => { document.title = `${title} · Code Reading Gym`; }, [title]);
   const [flagging, setFlagging] = useState<"no" | "open" | "saved">("no");
   return (
     <main className="page wide">
       <Plate />
       <header>
-        <BackAndHome />
+        <Ways up={up} />
         <div><p className="eyebrow unseen">{eyebrow}</p><h1>{title}</h1></div>
         <SyncIcon />
         {flags && <IconButton icon="flag" label="Flag a problem" aria-pressed={flagging === "open"} onClick={() => setFlagging(flagging === "open" ? "no" : "open")} />}
@@ -285,7 +294,7 @@ function Practice({ progress, update, item, asReview }: ScreenProps & { item: It
   };
   const think = (id: string, text: string) => update((p) => ({ ...p, thoughts: { ...p.thoughts, [key]: { ...p.thoughts?.[key], [id]: text } } }));
   return (
-    <QuestionPage title={titleOf(item, review)} eyebrow={eyebrow(item, review)} flags={{ update, item }}>
+    <QuestionPage title={titleOf(item, review)} eyebrow={eyebrow(item, review)} up={review || isFollowUp(item) ? FOLLOW_UPS : PRACTICE} flags={{ update, item }}>
       <Split item={item} pad={questionPad(key)} answering note={reworded ? "You rated this question unclear, so it has been reworded." : seenBefore ? "You've seen similar code before. Something is different this time." : undefined}>
         {elsewhere && <p className="tip" role="status">You've already answered this question on another device. <a href={`#/review/${elsewhere.id}`}>See that answer</a> or <a href="#/practice">go to the next question</a>.</p>}
         <form onSubmit={(e) => { e.preventDefault(); if (blank && !asking) setAsking(true); else send(); }}>
@@ -339,7 +348,7 @@ const Split = ({ item, note, pad, answering, children }: { item: Item; note?: st
   </div>
 );
 
-function Review({ progress, update, attempt, item }: ScreenProps & { attempt: Attempt; item: Item }) {
+function Review({ progress, update, attempt, item, from }: ScreenProps & { attempt: Attempt; item: Item; from: string }) {
   const now = useNow();
   const [hadNotes] = useState(() => hasInk(readNotes(feedbackPad(attempt.id))));
   const [askingAbout, setAskingAbout] = useState<string>();
@@ -392,7 +401,7 @@ function Review({ progress, update, attempt, item }: ScreenProps & { attempt: At
     <AskBox asked={attempt.asked?.[q.id] ?? []} open={askingAbout === q.id} onAsk={(text) => askAbout(q, text)} onClose={() => setAskingAbout(undefined)} />
   );
   return (
-    <QuestionPage title={titleOf(item, isReview)} eyebrow={eyebrow(item, isReview)}>
+    <QuestionPage title={titleOf(item, isReview)} eyebrow={eyebrow(item, isReview)} up={listOf(from) ?? (isReview || isFollowUp(item) ? FOLLOW_UPS : PRACTICE)}>
       <Split item={item} pad={hadNotes ? feedbackPad(attempt.id) : undefined}>
         <ol className="questions">{item.questions.map((q, i) => (
           <li key={q.id}>
@@ -586,7 +595,7 @@ function RoundSummary({ progress, update, level, number }: ScreenProps & { level
     <Page title={`${right} of ${items.length} correct`} eyebrow={lookOf(items[0]!)}>
       <ol className="round">{results.map(({ item, attempt }) => (
         <li key={item.id}>
-          {attempt ? <a href={`#/review/${attempt.id}`}>{TYPES[item.type]}</a> : <span>{TYPES[item.type]}</span>}
+          {attempt ? <a href={`#/review/${attempt.id}/${level}-${number}`}>{TYPES[item.type]}</a> : <span>{TYPES[item.type]}</span>}
           {attempt && isRated(attempt, item) ? <Badge verdict={overall(attempt)} /> : <span className="state">Not finished</span>}
         </li>
       ))}</ol>
@@ -668,14 +677,14 @@ function Stats({ progress }: ScreenProps) {
 function Past({ progress }: ScreenProps) {
   const reviewed = reviewIds(progress);
   return (
-    <Page title="Past answers">
+    <Page title="Past answers" up={STATS}>
       {progress.attempts.length === 0 ? <p>Your answers are kept here with their feedback.</p> : (
         <ul className="list">{progress.attempts.toReversed().map((a) => {
           const item = itemOf(a);
           const opinion = item && opinionOf(progress, item);
           return item && (
             <li key={a.id}>
-              <div><a href={`#/review/${a.id}`}>{titleOf(item, reviewed.has(a.id))}</a><span>{eyebrow(item, reviewed.has(a.id))}, {day.format(new Date(a.submittedAt))}{opinion && `, rated ${OPINIONS[opinion.choice].label}`}</span></div>
+              <div><a href={`#/review/${a.id}/past`}>{titleOf(item, reviewed.has(a.id))}</a><span>{eyebrow(item, reviewed.has(a.id))}, {day.format(new Date(a.submittedAt))}{opinion && `, rated ${OPINIONS[opinion.choice].label}`}</span></div>
               {isRated(a, item) ? <Badge verdict={overall(a)} /> : <span className="state">Needs rating</span>}
             </li>
           );
@@ -687,7 +696,7 @@ function Past({ progress }: ScreenProps) {
 
 function Flags({ progress, update }: ScreenProps) {
   return (
-    <Page title="Flagged problems">
+    <Page title="Flagged problems" up={STATS}>
       {progress.flags.length === 0 ? <p>Tap the flag at the top of a question to note something wrong before you answer. After you answer, rate the question instead.</p> : (
         <>
           <p>Copy these and paste them into your Claude project to have them fixed. Fixed problems disappear from this list by themselves.</p>
