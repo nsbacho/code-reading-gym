@@ -19,6 +19,7 @@ import { feedbackPad, forgetFeedbackNotes, hasInk, moveNotes, questionPad, readN
 import { type Choice, isBackReworded, opinionOf, setOpinion } from "./opinions";
 import { ScratchPad } from "./ScratchPad";
 import { load, save } from "./storage";
+import { goBack, swapTo } from "./steps";
 import { SyncIcon, SyncLine, SyncMark } from "./SyncStatus";
 import { SyncContext, useSync, useSyncStatus } from "./useSync";
 
@@ -26,7 +27,6 @@ type Update = (change: (progress: Progress) => Progress) => void;
 interface ScreenProps { progress: Progress; update: Update }
 
 const go = (path: string) => { location.hash = path; };
-const swapTo = (path: string) => location.replace(`#${path}`);
 const doPath = (item: Item) => `/do/${item.id}/${item.part}`;
 const reviewPath = (item: Item) => `${doPath(item)}/review`;
 const day = new Intl.DateTimeFormat(undefined, { weekday: "short", month: "short", day: "numeric" });
@@ -102,7 +102,13 @@ export function App() {
 /** The metal sheet behind a page. */
 const Plate = () => <div className="plate" aria-hidden="true" />;
 
-const HomeButton = () => <a className="icon-button" href="#/" aria-label="Home" data-name="Home"><Icon name="home" /></a>;
+/** One metal key with two halves: back to the previous page, and home. */
+const BackAndHome = () => (
+  <div className="ways">
+    <IconButton icon="back" label="Back" onClick={goBack} />
+    <a className="icon-button" href="#/" aria-label="Home" data-name="Home"><Icon name="home" /></a>
+  </div>
+);
 
 function Page({ title, eyebrow, children }: { title: string; eyebrow?: string; children: ReactNode }) {
   useEffect(() => { document.title = `${title} · Code Reading Gym`; }, [title]);
@@ -110,7 +116,7 @@ function Page({ title, eyebrow, children }: { title: string; eyebrow?: string; c
     <main className="page">
       <Plate />
       <header>
-        <HomeButton />
+        <BackAndHome />
         <div>{eyebrow && <p className="eyebrow">{eyebrow}</p>}<h1>{title}</h1></div>
         <SyncIcon />
       </header>
@@ -127,7 +133,7 @@ function QuestionPage({ title, eyebrow, flags, children }: { title: string; eyeb
     <main className="page wide">
       <Plate />
       <header>
-        <HomeButton />
+        <BackAndHome />
         <div><p className="eyebrow unseen">{eyebrow}</p><h1>{title}</h1></div>
         <SyncIcon />
         {flags && <IconButton icon="flag" label="Flag a problem" aria-pressed={flagging === "open"} onClick={() => setFlagging(flagging === "open" ? "no" : "open")} />}
