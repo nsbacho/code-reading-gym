@@ -118,9 +118,19 @@ textarea[rows="2"] { min-height: calc(2lh + 1.2rem); } textarea[rows="3"] { min-
 .home {
   --cut: light-dark(#2a3341, #ccd3dc); --cut-shine: light-dark(#5b6676, #f4f6f9);
   --seam: light-dark(#8a94a2, #05070a); --seam-edge: light-dark(#ffffff, #4b5665);
+  /* The metal picks up a little of the blue behind it. The sheen is repeated because the one in :root keeps the colors it was made with. */
+  --metal-1: light-dark(#bac6dc, #2f3d57); --metal-2: light-dark(#e4e9f2, #40506a); --metal-3: light-dark(#c5d0e2, #2d3d56); --metal-4: light-dark(#eff2f8, #3a4962);
+  --sheen: linear-gradient(97deg, var(--metal-1), var(--metal-2) 22%, var(--metal-3) 41%, var(--metal-4) 60%, var(--metal-1) 80%, var(--metal-2));
   max-width: none; min-height: 100dvh; display: flex; flex-direction: column; align-items: center; gap: 1rem;
   padding-top: max(1.25rem, env(safe-area-inset-top)); padding-bottom: max(1.25rem, env(safe-area-inset-bottom));
 }
+/* The blue steel gradient fills the screen and stays put. Behind it, the page has the gradient's top color, which shows by the status bar. */
+:root:has(.home) { background: light-dark(#f3f7ff, #070a12); }
+.home::before {
+  content: ""; position: fixed; inset: 0; z-index: -1; pointer-events: none;
+  background: linear-gradient(155deg, light-dark(#f3f7ff, #070a12), light-dark(#c3d6fa, #0f1f45) 38%, light-dark(#86a9ee, #1f4596) 74%, light-dark(#6c93e6, #2c5cc0));
+}
+.home .sync-mark { color: light-dark(#0f2247, #dbe6ff); }
 .home .middle { flex: 1; display: grid; grid-template-columns: minmax(0, 1fr); align-content: center; gap: 1.5rem; width: 100%; max-width: 44rem; }
 .home .tip { margin: 0; }
 .panel { --corner: clamp(1.6rem, 4vw, 2.75rem); position: relative; container-type: inline-size; filter: drop-shadow(0 .8rem 1.25rem light-dark(rgb(17 24 39 / .26), rgb(0 0 0 / .65))); }
